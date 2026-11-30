@@ -10,11 +10,6 @@ export function rollShiny(rng: Rng, extraRolls = 0): boolean {
   return false;
 }
 
-/** Amuleto Brilhante = 2 rolagens extras (1/1365 no total). */
-export const SHINY_CHARM_EXTRA_ROLLS = 2;
-/** Amuleto de Captura multiplica o valor de captura. */
-export const CATCHING_CHARM_MULTIPLIER = 1.5;
-
 export interface BallContext {
   /** tipos do Pokémon selvagem */
   types: readonly TypeName[];
@@ -70,14 +65,15 @@ export interface CaptureInput {
   context: BallContext;
   /** multiplicador de status (1, 1.5 para veneno/paralisia/queimadura, 2 para sono/congelamento) */
   statusMultiplier?: number;
-  catchingCharm?: boolean;
+  /** bônus do Amuleto de Captura para este Pokémon (0 a `CATCHING_CHARM_MAX`) */
+  catchingBonus?: number;
 }
 
 /** Valor "a" da fórmula de captura (gerações 3–4). 255 ou mais captura sempre. */
 export function captureValue(input: CaptureInput): number {
   if (input.ball === 'master-ball') return 255;
   const { maxHp, currentHp } = input;
-  const multiplier = ballMultiplier(input.ball, input.context) * (input.catchingCharm ? CATCHING_CHARM_MULTIPLIER : 1);
+  const multiplier = ballMultiplier(input.ball, input.context) * (1 + (input.catchingBonus ?? 0));
   const raw = (((3 * maxHp - 2 * currentHp) * input.captureRate * multiplier) / (3 * maxHp)) * (input.statusMultiplier ?? 1);
   return Math.max(1, Math.min(255, Math.floor(raw)));
 }

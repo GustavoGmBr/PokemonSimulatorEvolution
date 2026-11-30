@@ -86,6 +86,7 @@
 .market-tag { position: absolute; top: .3rem; display: inline-flex; align-items: center; gap: .2rem; padding: .1rem .4rem; border-radius: 999px; font-size: .65rem; font-weight: 800; }
 .market-tag svg { width: .75rem; height: .75rem; }
 .market-tag-shiny { left: .3rem; background: #f5c518; color: #4a3200; }
+.market-tag-shadow { left: .3rem; background: #6b21a8; color: #f3e8ff; }
 .market-tag-lock { right: .3rem; background: #1f2937; color: #fff; }
 .market-sold { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(255 255 255 / .6); font-weight: 900; letter-spacing: .08em; text-transform: uppercase; rotate: -8deg; }
 .market-body { display: grid; gap: .3rem; }

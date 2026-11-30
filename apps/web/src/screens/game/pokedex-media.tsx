@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { typeLabels } from '@pokesim-evolution/data/pokedex';
+import '@/styles/shadow.css';
 
 const badges = import.meta.glob<string>('../../assets/type-badges/*.png', {
   eager: true, import: 'default', query: '?url',
@@ -33,9 +34,11 @@ export function spriteSheetUrl(sprite: string, shiny: boolean) {
 }
 
 // A folha tem 4x4 quadros; o primeiro (canto superior esquerdo) é o Pokémon de frente.
-export function GameSprite({ sprite, shiny = false, label, className = 'dex-pixel-sheet', onMissing }: {
+export function GameSprite({ sprite, shiny = false, shadow = false, label, className = 'dex-pixel-sheet', onMissing }: {
   sprite: string;
   shiny?: boolean;
+  /** Pokémon Shadow: aura roxa em volta do sprite. */
+  shadow?: boolean;
   label?: string;
   className?: string;
   onMissing?: () => void;
@@ -45,7 +48,7 @@ export function GameSprite({ sprite, shiny = false, label, className = 'dex-pixe
   const accessibility = label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true };
 
   return (
-    <span className={className} {...accessibility}>
+    <span className={shadow ? `${className} shadow-aura` : className} {...accessibility}>
       {failedUrl !== url && (
         <img src={url} alt="" decoding="async" draggable={false}
           onError={() => { setFailedUrl(url); onMissing?.(); }} />

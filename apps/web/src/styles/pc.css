@@ -32,6 +32,7 @@
 
 .pc-mark { width: .9rem; height: .9rem; flex: none; }
 .pc-mark-shiny { color: #e0a800; filter: drop-shadow(0 0 .15rem #f5c518); }
+.pc-mark-shadow { color: #9333ea; filter: drop-shadow(0 0 .15rem #a855f7); }
 /* 3★ azul e 4★ vermelho (o brilhante é dourado). */
 .pc-mark-stars { flex: none; font-size: .7rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
 .pc-mark-stars[data-grade="great"] { color: #1f6fd6; }

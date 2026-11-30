@@ -23,6 +23,8 @@ export type OwnedPokemon = {
   nickname: string | null;
   level: number;
   shiny: boolean;
+  /** Shadow: nasce com IVs perfeitos e brilha com uma aura escura. Ausente = comum. */
+  shadow?: boolean;
   /** Valores individuais (0–31 em cada atributo); as estrelas vêm da soma deles. */
   ivs: Ivs;
   favorite: boolean;
@@ -56,14 +58,15 @@ export function createUid() {
   return Array.from(random, (part) => part.toString(16).padStart(8, '0')).join('');
 }
 
-export function createPokemon(species: number, options: Partial<Pick<OwnedPokemon, 'uid' | 'level' | 'shiny' | 'ivs' | 'ball'>> = {}): OwnedPokemon {
+export function createPokemon(species: number, options: Partial<Pick<OwnedPokemon, 'uid' | 'level' | 'shiny' | 'shadow' | 'ivs' | 'ball'>> = {}): OwnedPokemon {
   return {
     uid: options.uid ?? createUid(),
     species,
     nickname: null,
     level: options.level ?? 5,
     shiny: options.shiny ?? false,
-    ivs: options.ivs ?? rollIvs(Math.random),
+    ...(options.shadow ? { shadow: true } : {}),
+    ivs: options.shadow ? perfectIvs() : options.ivs ?? rollIvs(Math.random),
     favorite: false,
     ...(options.ball ? { ball: options.ball } : {}),
   };
@@ -88,7 +91,7 @@ function readNames(value: unknown, max: number): string[] | undefined {
 
 function readPokemon(value: unknown): OwnedPokemon | null {
   if (!isRecord(value)) return null;
-  const { uid, species, nickname, level, shiny, favorite, ivs } = value;
+  const { uid, species, nickname, level, shiny, shadow, favorite, ivs } = value;
   if (typeof uid !== 'string' || !uid || typeof species !== 'number' || !Number.isSafeInteger(species) ||
       species < 1 || species > pokedexTotal) return null;
 
@@ -99,6 +102,7 @@ function readPokemon(value: unknown): OwnedPokemon | null {
     nickname: cleanNickname || null,
     level: typeof level === 'number' && Number.isSafeInteger(level) ? Math.min(100, Math.max(1, level)) : 5,
     shiny: shiny === true,
+    ...(shadow === true ? { shadow: true } : {}),
     // Saves de antes dos IVs ganham valores fixos, derivados do identificador do Pokémon.
     ivs: readIvs(ivs, uid),
     favorite: favorite === true,

@@ -15,7 +15,7 @@ import { STAGE_KEYS, STAGE_LABELS, emptyStages, type BattleEvent, type BattleSta
 import { getSettings, updateSettings } from '@/lib/settings';
 import { gameActions, matchesShortcut, shortcutLabel } from './game-navigation';
 import { actionForKey, useBattleKeys, type BattleKeyAction } from '@/lib/battle-keys';
-import { act, autoRequest, battleBag, battleBallChance, battleContext, bossCaptureOdds, keepBoss, settleBattle, startHordeBattle, startOpponentBattle, startWildBattle, throwAtBoss, type BattleRequest } from '@/lib/battle/session';
+import { act, autoRequest, battleBag, battleBallChance, battleContext, bossCaptureOdds, keepBoss, settleBattle, startHordeBattle, startOpponentBattle, startWildBattle, throwAtBoss, type BattleRequest, type Perks } from '@/lib/battle/session';
 import { AREA_LABEL, isAreaMove } from '@/lib/battle/area';
 import type { Opponent } from '@/lib/battle/challenges';
 import { completeOpponent } from '@/lib/battle/challenges';
@@ -29,11 +29,15 @@ import { duckRadio } from '@/lib/radio';
 import { playEffect } from '@/lib/sfx';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { levelCap, wildBadges } from '@/lib/wild';
+import { ivStars } from '@/lib/ivs';
+import { catchBonusOf, luckyEggOf } from '@/lib/charms';
 import { canFight, faintedTeamMessage } from '@/lib/pokemon-center';
 
 type Mon = {
   index: number; speciesId: number; name: string; level: number; hp: number; maxHp: number;
-  status: StatusKind | null; confused: boolean; shiny: boolean; xp: number;
+  status: StatusKind | null; confused: boolean; shiny: boolean; shadow: boolean; xp: number;
+  /** estrelas de IV (0 a 4); numa horda só aparecem depois de clicar no Pokémon */
+  stars: number;
   /** Buffs (+) e debuffs (−) de atributo em campo, de -6 a +6. */
   stages: Record<StageKey, number>;
   form?: string;
@@ -68,7 +72,7 @@ function monOf(c: Combatant, index: number): Mon {
   const species = battleContext.species(c.speciesId);
   return {
     index, speciesId: c.speciesId, name: c.name, level: c.level, hp: c.hp, maxHp: c.stats.hp, status: c.status,
-    confused: c.confusion > 0, shiny: c.shiny, form: c.form, xp: levelProgress(species.growthRate, c.level, c.exp), stages: { ...c.stages },
+    confused: c.confusion > 0, shiny: c.shiny, shadow: c.shadow === true, stars: ivStars(c.ivs), form: c.form, xp: levelProgress(species.growthRate, c.level, c.exp), stages: { ...c.stages },
   };
 }
 
@@ -80,7 +84,7 @@ function Hud({ side, mon, pop }: { side: 'jogador' | 'adversario'; mon: Mon; pop
   return (
     <div className="battle-hud" data-side={side} aria-label={`${mon.name}, nível ${mon.level}, HP ${mon.hp} de ${mon.maxHp}`}>
       <div className="battle-hud-head">
-        <span className="battle-hud-name">{mon.name}{mon.shiny ? ' ✨' : ''}</span>
+        <span className="battle-hud-name">{mon.name}{mon.shadow ? <span className="shadow-mark" title="Shadow"> ◆</span> : ''}{mon.shiny ? ' ✨' : ''}</span>
         <span className="battle-hud-level">Nv {mon.level}</span>
       </div>
       <div className="battle-hud-bar">
@@ -180,6 +184,10 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
     return { ...d, foes, foe: foes[d.foe.index]!, foeState: target === d.foe.index ? state : d.foeState };
   });
   /** Horda: põe outro adversário em destaque (é nele que o golpe ou a bola vai cair). */
+  const perks = useMemo<Perks>(() => ({ expMultiplier: luckyEggOf(game.progress), catchBonus: catchBonusOf(game.progress) }), [game.progress]);
+  const [revealed, setRevealed] = useState<number[]>([]);
+  /** Clique do jogador em um Pokémon da horda: escolhe o alvo e revela as estrelas de IV dele. */
+  const pickFoe = (index: number) => { setRevealed((list) => (list.includes(index) ? list : [...list, index])); focusOn(index); };
   const focusOn = (index: number) => setDisplay((d) => (d.foes?.[index] ? { ...d, foe: d.foes[index]!, foeState: d.foes[index]!.state, pop: null } : d));
 
   /** Arremesso da Poké Bola: sai do jogador, engole o selvagem, cai no chão e balança; o resultado vem do motor. */
@@ -372,7 +380,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
     const request: BattleRequest = battle.horde && (input.kind === 'move' || input.kind === 'ball') && input.target === undefined
       ? { ...input, target: display.foe.index } : input;
     let step;
-    try { step = act(battle, bag, request); } catch (failure) { setError(failure instanceof Error ? failure.message : 'Ação inválida.'); return; }
+    try { step = act(battle, bag, request, perks); } catch (failure) { setError(failure instanceof Error ? failure.message : 'Ação inválida.'); return; }
     if (request.kind === 'ball') ballUsed.current = request.item;
     setBusy(true);
     setMenu(null);
@@ -466,11 +474,11 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
             title={`${gameActions.autoBattle.label} (${shortcutLabel(gameActions.autoBattle.key)})`}>Auto-batalha {settings.autoBattle ? 'ligada' : 'desligada'}</button>
           <button type="button" onClick={() => setFast((f) => !f)} aria-pressed={fast}>Velocidade {fast ? '×2' : '×1'}</button>
         </div>
-        <FxStage ref={stage} scene={scene} playerSheet={playerSprite.sheet} playerArt={playerSprite.art}
-          enemySheet={foeSprite.sheet} enemyArt={foeSprite.art} playerState={display.playerState} enemyState={display.foeState}
+        <FxStage ref={stage} scene={scene} playerSheet={playerSprite.sheet} playerArt={playerSprite.art} playerShadow={display.player.shadow}
+          enemySheet={foeSprite.sheet} enemyArt={foeSprite.art} enemyShadow={display.foe.shadow} playerState={display.playerState} enemyState={display.foeState}
           others={display.foes?.flatMap((entry, index) => (index === display.foe.index ? [] : [{
-            key: `${battle.foe.team[index]!.ref || 'horda'}:${index}`, ...spriteOf(entry), state: entry.state,
-            label: `${entry.name} nível ${entry.level}`, onPick: () => { if (!busy && !ended) focusOn(index); },
+            key: `${battle.foe.team[index]!.ref || 'horda'}:${index}`, ...spriteOf(entry), shadow: entry.shadow, state: entry.state,
+            label: `${entry.name} nível ${entry.level}`, onPick: () => { if (!busy && !ended) pickFoe(index); },
           }]))}
           overlay={(
             <div className="battle-arena-front" style={{ pointerEvents: 'none' }}>
@@ -487,8 +495,10 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
               return (
                 <li key={index}>
                   <button type="button" data-active={index === display.foe.index} data-down={down ? 'true' : undefined}
-                    disabled={down || busy || ended} aria-pressed={index === display.foe.index} onClick={() => focusOn(index)}>
-                    <span className="battle-horde-name">{entry.name}{entry.shiny ? ' ✨' : ''} <small>Nv {entry.level}</small></span>
+                    disabled={down || busy || ended} aria-pressed={index === display.foe.index} onClick={() => pickFoe(index)}>
+                    <span className="battle-horde-name">{entry.name}{entry.shadow ? <span className="shadow-mark"> ◆</span> : ''}{entry.shiny ? ' ✨' : ''} <small>Nv {entry.level}</small></span>
+                    {revealed.includes(index) ? <span className="battle-horde-stars" data-stars={entry.stars} aria-label={`IVs: ${entry.stars} ${entry.stars === 1 ? 'estrela' : 'estrelas'} de 4`}>
+                      {'★'.repeat(entry.stars)}{'☆'.repeat(4 - entry.stars)}</span> : <small className="battle-horde-hint">clique para ver os IVs</small>}
                     <span className="battle-track"><span className="battle-fill" data-level={level(entry.hp, entry.maxHp)} style={{ width: `${entry.hp > 0 ? Math.max(2, (entry.hp / entry.maxHp) * 100) : 0}%` }} /></span>
                     {entry.status && <span className="battle-status" data-status={entry.status}>{statusNames[entry.status]}</span>}
                     {entry.gone && <small>capturado</small>}
@@ -576,7 +586,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
                 </div>
                 {bagTab === 'captura' && items.balls.map((ball) => (
                   <button key={ball.name} type="button" className="battle-btn" disabled={busy} onClick={() => void run({ kind: 'ball', item: ball.name })}>
-                    <span className="battle-ball-copy">{ball.displayName}<small>{getBattleItem(ball.name)?.description}</small><strong className="battle-capture-chance" aria-label={`Chance de captura ${Math.round(battleBallChance(view, ball.name, bag) * 1000) / 10}%`}>Captura: {Math.round(battleBallChance(view, ball.name, bag) * 1000) / 10}%</strong></span><b>×{ball.quantity}</b>
+                    <span className="battle-ball-copy">{ball.displayName}<small>{getBattleItem(ball.name)?.description}</small><strong className="battle-capture-chance" aria-label={`Chance de captura ${Math.round(battleBallChance(view, ball.name, perks) * 1000) / 10}%`}>Captura: {Math.round(battleBallChance(view, ball.name, perks) * 1000) / 10}%</strong></span><b>×{ball.quantity}</b>
                   </button>
                 ))}
                 {bagTab === 'cura' && items.heals.map((heal) => (

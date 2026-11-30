@@ -1,14 +1,15 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { arenaLayout, arenaOf, type ArenaId, type ArenaSide, type BattleContext } from '@pokesim-evolution/data/arenas';
 import '@/styles/arena.css';
+import '@/styles/shadow.css';
 
 const arenaUrl = (path: string) => `${import.meta.env.BASE_URL}recursos/Arenas/${path}`;
 
 /** Ponto da arena (em frações da imagem) onde um dos lados pisa; `data-facing` diz para onde ele olha. */
-export function ArenaSpot({ side, children }: { side: ArenaSide; children: ReactNode }) {
+export function ArenaSpot({ side, shadow = false, children }: { side: ArenaSide; shadow?: boolean; children: ReactNode }) {
   const spot = arenaLayout.spots[side];
   const style: CSSProperties = { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` };
-  return <div className="battle-arena-spot" data-side={side} data-facing={spot.olhando} style={style}>{children}</div>;
+  return <div className="battle-arena-spot" data-side={side} data-facing={spot.olhando} data-shadow={shadow ? 'true' : undefined} style={style}>{children}</div>;
 }
 
 /**

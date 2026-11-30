@@ -16,7 +16,7 @@ function CombatImage({ sheet, art }: { sheet: string; art?: string }) {
 }
 
 /** Horda: os adversários fora de destaque, menores e ao redor do que está em destaque. Clicar num deles o escolhe como alvo. */
-export interface HordeSprite { key: string; sheet: string; art?: string; state: SpriteState; label: string; onPick?: () => void }
+export interface HordeSprite { key: string; sheet: string; art?: string; shadow?: boolean; state: SpriteState; label: string; onPick?: () => void }
 /** Deslocamento (fração da arena) de cada acompanhante em relação ao adversário em destaque. */
 const hordeOffsets = [[-0.15, 0.06], [0.1, 0.085], [-0.1, -0.07], [0.13, -0.06]] as const;
 
@@ -33,6 +33,9 @@ export const FxStage = forwardRef<FxStageHandle, {
   enemySheet: string;
   playerArt?: string;
   enemyArt?: string;
+  /** Pokémon Shadow: ganham a aura escura. */
+  playerShadow?: boolean;
+  enemyShadow?: boolean;
   /** `fainted` some com uma queda; `hidden` ainda não entrou em campo; `captured` foi para dentro da bola. */
   playerState?: SpriteState;
   enemyState?: SpriteState;
@@ -41,7 +44,7 @@ export const FxStage = forwardRef<FxStageHandle, {
   /** Camada por cima de tudo (painéis, bola de captura…); posicione com `position: absolute`. */
   overlay?: ReactNode;
   className?: string;
-}>(function FxStage({ scene, playerSheet, enemySheet, playerArt, enemyArt, playerState = 'idle', enemyState = 'idle', others, overlay, className }, ref) {
+}>(function FxStage({ scene, playerSheet, enemySheet, playerArt, enemyArt, playerShadow, enemyShadow, playerState = 'idle', enemyState = 'idle', others, overlay, className }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const shaker = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
@@ -75,17 +78,17 @@ export const FxStage = forwardRef<FxStageHandle, {
   return (
     <BattleArena scene={scene} className={className}>
       <div className="battle-arena-shaker" ref={shaker}>
-        <ArenaSpot side="jogador">
+        <ArenaSpot side="jogador" shadow={playerShadow && playerState === 'idle'}>
           <span className="battle-sprite" data-side="jogador" data-facing="direita" data-state={playerState} ref={player}><CombatImage sheet={playerSheet} art={playerArt} /></span>
         </ArenaSpot>
-        <ArenaSpot side="adversario">
+        <ArenaSpot side="adversario" shadow={enemyShadow && enemyState === 'idle'}>
           <span className="battle-sprite" data-side="adversario" data-facing="esquerda" data-state={enemyState} ref={enemy}><CombatImage sheet={enemySheet} art={enemyArt} /></span>
         </ArenaSpot>
         {others?.map((other, slot) => {
           const [dx, dy] = hordeOffsets[slot % hordeOffsets.length]!;
           const spot = arenaLayout.spots.adversario;
           return (
-            <div key={other.key} className="battle-arena-spot" data-side="adversario" data-facing="esquerda"
+            <div key={other.key} className="battle-arena-spot" data-side="adversario" data-facing="esquerda" data-shadow={other.shadow && other.state === 'idle' ? 'true' : undefined}
               style={{ left: `${(spot.x + dx) * 100}%`, top: `${(spot.y + dy) * 100}%`, zIndex: Math.round((spot.y + dy) * 100) }}>
               <button type="button" className="battle-sprite battle-horde-sprite" data-side="adversario" data-facing="esquerda" data-state={other.state}
                 aria-label={`Escolher ${other.label} como alvo`} tabIndex={other.state === 'idle' ? 0 : -1} onClick={other.onPick}>

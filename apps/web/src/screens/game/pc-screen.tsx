@@ -16,9 +16,9 @@ import { formatMoney } from './trainer-card';
 import { PokemonMarks, PokemonSprite, describePokemon, pokemonName, speciesName } from './pokemon-ui';
 
 type Props = { state: GameState; change: ChangeGame; onOpenPokedex: (species: number) => void };
-type Filters = { query: string; type: string; generation: string; shiny: boolean; favorite: boolean };
+type Filters = { query: string; type: string; generation: string; shiny: boolean; shadow: boolean; favorite: boolean };
 
-const noFilters: Filters = { query: '', type: '', generation: '', shiny: false, favorite: false };
+const noFilters: Filters = { query: '', type: '', generation: '', shiny: false, shadow: false, favorite: false };
 const generations = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const selectClass = 'pc-select';
 
@@ -28,6 +28,7 @@ function matchesFilters(pokemon: OwnedPokemon, filters: Filters) {
   if (filters.type && !entry.types.includes(filters.type)) return false;
   if (filters.generation && entry.generation !== Number(filters.generation)) return false;
   if (filters.shiny && !pokemon.shiny) return false;
+  if (filters.shadow && !pokemon.shadow) return false;
   if (filters.favorite && !pokemon.favorite) return false;
 
   const query = filters.query.trim();
@@ -284,7 +285,7 @@ export default function PcScreen({ state, change, onOpenPokedex }: Props) {
       let next: GameState | string = current;
       for (let i = 0; i < 12; i += 1) {
         const species = 1 + Math.floor(Math.random() * pokedexTotal);
-        next = capture(next, createPokemon(species, { level: 5 + Math.floor(Math.random() * 46), shiny: Math.random() < 1 / 6 }), false);
+        next = capture(next, createPokemon(species, { level: 5 + Math.floor(Math.random() * 46), shiny: Math.random() < 1 / 6, shadow: Math.random() < 1 / 8 }), false);
         if (typeof next === 'string') return next;
       }
       return next;
@@ -356,6 +357,8 @@ export default function PcScreen({ state, change, onOpenPokedex }: Props) {
             </select>
             <Button variant={filters.shiny ? 'default' : 'outline'} aria-pressed={filters.shiny}
               onClick={() => setFilters({ ...filters, shiny: !filters.shiny })}>Brilhantes</Button>
+            <Button variant={filters.shadow ? 'default' : 'outline'} aria-pressed={filters.shadow}
+              onClick={() => setFilters({ ...filters, shadow: !filters.shadow })}>Shadows</Button>
             <Button variant={filters.favorite ? 'default' : 'outline'} aria-pressed={filters.favorite}
               onClick={() => setFilters({ ...filters, favorite: !filters.favorite })}><Heart /> Favoritos</Button>
             {filtersActive && <Button variant="ghost" onClick={() => setFilters(noFilters)}><X /> Limpar</Button>}

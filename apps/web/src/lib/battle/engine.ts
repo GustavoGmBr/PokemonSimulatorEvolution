@@ -48,6 +48,7 @@ export interface Combatant {
   level: number;
   exp: number;
   shiny: boolean;
+  shadow?: boolean;
   types: TypeName[];
   ivs: Stats;
   stats: Stats;
@@ -179,6 +180,7 @@ export function combatantFrom(instance: BattleInstance, species: Species, name: 
   const stats = statsOf(instance, species);
   return {
     ref, speciesId: species.id, name, level: instance.level, exp: instance.exp, shiny: instance.shiny,
+    ...(instance.shadow ? { shadow: true } : {}),
     types: [...species.types], ivs: { ...instance.ivs }, stats, hp: Math.max(0, Math.min(stats.hp, instance.currentHp)),
     moves: instance.moves.map((slot) => ({ ...slot })), pendingMoves: [], status: null, sleepTurns: 0, confusion: 0,
     flinch: false, stages: emptyStages(), friendship: instance.friendship, fought: false,

@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Ghost, Sparkles } from 'lucide-react';
 import { getBattleItem } from '@pokesim-evolution/data/battle-data';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,7 @@ export default function DirectCaptureDialog({ encounter, game, onThrow, onClose 
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
             {name} · Nv {encounter.level}
+            {encounter.shadow && <span className="wild-shadow"><Ghost aria-hidden="true" /> Shadow</span>}
             {encounter.shiny && <span className="wild-shiny"><Sparkles aria-hidden="true" /> Brilhante</span>}
           </DialogTitle>
           <DialogDescription>
@@ -39,7 +40,7 @@ export default function DirectCaptureDialog({ encounter, game, onThrow, onClose 
         </DialogHeader>
 
         <div className="wild-dialog-body">
-          {entry && <GameSprite sprite={entry.sprite} shiny={encounter.shiny} label={name} className="wild-dialog-sprite" />}
+          {entry && <GameSprite sprite={entry.sprite} shiny={encounter.shiny} shadow={encounter.shadow} label={name} className="wild-dialog-sprite" />}
           {quality.stars > 0 && (
             <p className="wild-iv" data-stars={quality.stars}>
               <span className="wild-stars" role="img" aria-label={`${quality.stars} de 4 estrelas`}>{starText(quality.stars)}</span>

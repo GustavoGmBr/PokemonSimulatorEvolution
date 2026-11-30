@@ -1,4 +1,5 @@
 /* IVs, estrelas e as cores dos casos especiais: dourado = brilhante, azul = 3★, vermelho = 4★. */
+[data-grade="shadow"] { --grade: #a855f7; --grade-dark: #3b0764; --grade-ink: #7e22ce; }
 [data-grade="shiny"] { --grade: #f5c518; --grade-dark: #6b4b00; --grade-ink: #8a5a00; }
 [data-grade="great"] { --grade: #3d9bff; --grade-dark: #0f4a99; --grade-ink: #1f6fd6; }
 [data-grade="perfect"] { --grade: #ff4d4d; --grade-dark: #8f1717; --grade-ink: #c42a2a; }

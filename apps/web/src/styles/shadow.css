@@ -1,0 +1,25 @@
+/* Aura dos Pokémon Shadow: um brilho roxo que segue o contorno do sprite (a transparência do PNG) e pulsa devagar. */
+:root { --shadow-aura: #a855f7; --shadow-aura-dark: #4c1d95; }
+
+.shadow-aura {
+  filter: drop-shadow(0 0 .06rem var(--shadow-aura)) drop-shadow(0 0 .22rem var(--shadow-aura)) drop-shadow(0 0 .5rem var(--shadow-aura-dark));
+  animation: shadow-aura-pulse 2.4s ease-in-out infinite;
+}
+@keyframes shadow-aura-pulse {
+  0%, 100% { filter: drop-shadow(0 0 .05rem var(--shadow-aura)) drop-shadow(0 0 .16rem var(--shadow-aura)) drop-shadow(0 0 .38rem var(--shadow-aura-dark)); }
+  50% { filter: drop-shadow(0 0 .1rem #d8b4fe) drop-shadow(0 0 .32rem var(--shadow-aura)) drop-shadow(0 0 .7rem var(--shadow-aura-dark)); }
+}
+[data-reduced-motion] .shadow-aura { animation: none; }
+
+/* Na batalha o sprite é grande (medido pela arena) e já usa `filter` no brilho dos golpes, então a aura vai no ponto da arena. Só enquanto ele está em campo: capturado ou derrotado, o resto some. */
+.battle-arena-spot[data-shadow] {
+  filter: drop-shadow(0 0 .3cqw var(--shadow-aura)) drop-shadow(0 0 1cqw var(--shadow-aura)) drop-shadow(0 0 2.2cqw var(--shadow-aura-dark));
+  animation: battle-shadow-pulse 2.4s ease-in-out infinite;
+}
+@keyframes battle-shadow-pulse {
+  0%, 100% { filter: drop-shadow(0 0 .2cqw var(--shadow-aura)) drop-shadow(0 0 .7cqw var(--shadow-aura)) drop-shadow(0 0 1.6cqw var(--shadow-aura-dark)); }
+  50% { filter: drop-shadow(0 0 .5cqw #d8b4fe) drop-shadow(0 0 1.4cqw var(--shadow-aura)) drop-shadow(0 0 3cqw var(--shadow-aura-dark)); }
+}
+[data-reduced-motion] .battle-arena-spot[data-shadow] { animation: none; }
+
+.shadow-mark { margin-right: .25rem; color: #a855f7; }

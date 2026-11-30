@@ -21,6 +21,7 @@ import { resumableRng } from './rng';
 import { statsOf } from './pokemon';
 import { recordDefeat, recordSimple } from '../missions';
 import { earn } from '../rewards';
+import { amuletCoinOf, withAmuletCoin } from '../charms';
 import { formOf } from '../training';
 import type { MoveSlot, Species } from './types';
 
@@ -51,7 +52,7 @@ function instanceOf(pokemon: OwnedPokemon, species: Species): BattleInstance {
   const stats = statsOf(pokemon, species);
   return {
     speciesId: pokemon.species, level: pokemon.level, exp: pokemon.exp ?? expForLevel(species.growthRate, pokemon.level),
-    shiny: pokemon.shiny, ivs: pokemon.ivs, moves: movesOf(pokemon, species), currentHp: stats.hp, friendship: species.baseHappiness,
+    shiny: pokemon.shiny, ...(pokemon.shadow ? { shadow: true } : {}), ivs: pokemon.ivs, moves: movesOf(pokemon, species), currentHp: stats.hp, friendship: species.baseHappiness,
   };
 }
 
@@ -78,7 +79,7 @@ export function wildCombatant(encounter: WildEncounter): Combatant {
   const species = battleContext.species(encounter.species);
   const instance: BattleInstance = {
     speciesId: encounter.species, level: encounter.level, exp: expForLevel(species.growthRate, encounter.level), shiny: encounter.shiny,
-    ivs: encounter.ivs, moves: levelUpMoves(species, encounter.level, battleMoves).map(toMoveSlot), currentHp: 1, friendship: species.baseHappiness,
+    ...(encounter.shadow ? { shadow: true } : {}), ivs: encounter.ivs, moves: levelUpMoves(species, encounter.level, battleMoves).map(toMoveSlot), currentHp: 1, friendship: species.baseHappiness,
   };
   const combatant = combatantFrom(instance, species, speciesName(encounter.species));
   combatant.hp = combatant.stats.hp;
@@ -130,12 +131,15 @@ function take(bag: Bag, item: string): Bag | null {
   return next;
 }
 
-function captureInput(state: BattleState, ball: string, bag?: Bag): CaptureInput {
+/** Efeitos dos amuletos nesta batalha: XP multiplicado (Lucky Egg) e bônus de captura por espécie (Amuleto de Captura). */
+export type Perks = { expMultiplier?: number; catchBonus?: (species: number) => number };
+
+function captureInput(state: BattleState, ball: string, perks: Perks = {}): CaptureInput {
   const foe = activeOf(state, 'foe');
   const species = battleContext.species(foe.speciesId);
   return {
     maxHp: foe.stats.hp, currentHp: foe.hp, captureRate: species.captureRate, ball,
-    catchingCharm: (bag?.['catching-charm'] ?? 0) > 0,
+    catchingBonus: perks.catchBonus?.(foe.speciesId) ?? 0,
     statusMultiplier: foe.status === 'sleep' || foe.status === 'freeze' ? 2 : foe.status ? 1.5 : 1,
     context: {
       types: foe.types, weight: species.weight, height: species.height, firstTurn: state.turn === 0,
@@ -157,13 +161,13 @@ export function battleBag(bag: Bag, kind: 'wild' | 'trainer') {
 }
 
 /** Chance de captura atual, com HP, status, turno e Amuleto de Captura da mochila. */
-export function battleBallChance(state: BattleState, ball: string, bag?: Bag) {
-  return state.kind === 'trainer' ? 0 : captureChance(captureInput(state, ball, bag));
+export function battleBallChance(state: BattleState, ball: string, perks: Perks = {}) {
+  return state.kind === 'trainer' ? 0 : captureChance(captureInput(state, ball, perks));
 }
 
 /** Aplica uma ação do jogador. Lança um `Error` com a mensagem se a ação não vale (item sem efeito, sem bola…). */
-export function act(input: BattleState, bag: Bag, request: BattleRequest): BattleStep {
-  const ctx = battleContext;
+export function act(input: BattleState, bag: Bag, request: BattleRequest, perks: Perks = {}): BattleStep {
+  const ctx = perks.expMultiplier && perks.expMultiplier !== 1 ? { ...battleContext, expMultiplier: perks.expMultiplier } : battleContext;
   // Horde: o alvo do golpe ou da bola vira o adversário "ativo" (quem dá a chance de captura, por exemplo).
   const aimed = input.horde && (request.kind === 'move' || request.kind === 'ball') ? request.target : undefined;
   const state: BattleState = aimed !== undefined && aimed !== input.foe.active && (input.foe.team[aimed]?.hp ?? 0) > 0
@@ -189,7 +193,7 @@ export function act(input: BattleState, bag: Bag, request: BattleRequest): Battl
       const left = take(bag, item.name);
       if (!left) throw new Error(`Você não tem ${item.displayName}.`);
       const rng = resumableRng(state.rng);
-      const attempt = attemptCapture(rng, captureInput(state, item.name, bag));
+      const attempt = attemptCapture(rng, captureInput(state, item.name, perks));
       const next: BattleState = { ...state, rng: rng.state };
       const throwText = `Você lançou ${item.displayName}!`;
       if (state.horde) {
@@ -290,9 +294,10 @@ export function settleBattle(game: GameState, battle: BattleState, bag: Bag, enc
   const foe = activeOf(battle, 'foe');
   const hordeCaught = battle.horde ? battle.foe.team.filter((c) => c.caught) : [];
   const hordeDefeated = battle.horde ? battle.foe.team.filter((c) => !c.caught && c.hp <= 0) : [];
-  const money = result === 'win'
+  const combatMoney = result === 'win'
     ? (encounterId === null ? opponentReward : battle.horde ? hordeDefeated.reduce((sum, c) => sum + wildReward(c.level), 0) : wildReward(foe.level))
     : 0;
+  const money = withAmuletCoin(combatMoney, amuletCoinOf(game.progress));
   const progress = {
     ...game.progress, bag,
     money: game.progress.money + money,
@@ -319,14 +324,14 @@ export function settleBattle(game: GameState, battle: BattleState, bag: Bag, enc
   if (battle.horde) {
     for (const member of hordeCaught) {
       const species = battleContext.species(member.speciesId);
-      const keep = { ...createPokemon(member.speciesId, { level: member.level, shiny: member.shiny, ivs: member.ivs, ball: member.caught }), exp: expForLevel(species.growthRate, member.level), moves: member.moves.map((slot) => slot.name) };
+      const keep = { ...createPokemon(member.speciesId, { level: member.level, shiny: member.shiny, shadow: member.shadow, ivs: member.ivs, ball: member.caught }), exp: expForLevel(species.growthRate, member.level), moves: member.moves.map((slot) => slot.name) };
       const stored = capture(state, keep);
       if (typeof stored === 'string') problem = stored; else { state = stored; caughtAll.push(keep); }
     }
     caught = caughtAll[0] ?? null;
   } else if (result === 'captured') {
     const species = battleContext.species(foe.speciesId);
-    caught = { ...createPokemon(foe.speciesId, { level: foe.level, shiny: foe.shiny, ivs: foe.ivs, ball: ball ?? undefined }), exp: expForLevel(species.growthRate, foe.level), moves: foe.moves.map((slot) => slot.name) };
+    caught = { ...createPokemon(foe.speciesId, { level: foe.level, shiny: foe.shiny, shadow: foe.shadow, ivs: foe.ivs, ball: ball ?? undefined }), exp: expForLevel(species.growthRate, foe.level), moves: foe.moves.map((slot) => slot.name) };
     const stored = capture(state, caught);
     if (typeof stored === 'string') { problem = stored; caught = null; } else { state = stored; caughtAll.push(caught); }
   }
@@ -372,7 +377,7 @@ export function throwDirect(state: GameState, encounter: WildEncounter, ball: st
     if (!bag) return `Você não tem ${item.displayName}.`;
     let next: GameState = { ...current, progress: { ...current.progress, bag } };
     if (attempt.caught) {
-      const caught = capture(next, createPokemon(encounter.species, { level: encounter.level, shiny: encounter.shiny, ivs: encounter.ivs, ball: item.name }));
+      const caught = capture(next, createPokemon(encounter.species, { level: encounter.level, shiny: encounter.shiny, shadow: encounter.shadow, ivs: encounter.ivs, ball: item.name }));
       if (typeof caught === 'string') return caught;
       next = caught;
     }

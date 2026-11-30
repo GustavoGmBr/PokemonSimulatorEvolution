@@ -100,11 +100,14 @@
 .wild-dialog-sprite > img { position: absolute; top: 0; left: 0; width: 400%; max-width: none; height: 400%; image-rendering: pixelated; }
 .wild-shiny { display: inline-flex; align-items: center; gap: .2rem; color: #8a5a00; font-size: .75rem; font-weight: 700; }
 .wild-shiny svg { width: .85rem; height: .85rem; }
+.wild-shadow { display: inline-flex; align-items: center; gap: .2rem; color: #7e22ce; font-size: .75rem; font-weight: 700; }
+.wild-shadow svg { width: .85rem; height: .85rem; }
 
 /* Cores dos casos especiais (--grade): ver iv.css. */
 .wild-tag[data-grade] { background: var(--grade-dark); box-shadow: 0 0 0 1px var(--grade), 0 0 .6rem var(--grade); }
 /* Estrelas na etiqueta: sempre 4 casas, e a cor muda com a quantidade (1 cinza, 2 verde, 3 azul, 4 vermelho). */
 .wild-shiny-mark { margin-right: .25rem; color: #fcd34d; }
+.wild-shadow-mark { margin-right: .25rem; color: #c084fc; }
 .wild-rate { --rate: #e2e8f0; margin-right: .35rem; font-size: .8rem; letter-spacing: .04em; white-space: nowrap; }
 .wild-rate i { font-style: normal; }
 .wild-rate i:first-child { color: var(--rate); text-shadow: 0 0 .35rem var(--rate); }

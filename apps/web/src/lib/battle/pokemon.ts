@@ -12,6 +12,7 @@ export interface BattleInstance {
   level: number;
   exp: number;
   shiny: boolean;
+  shadow?: boolean;
   ivs: Stats;
   moves: MoveSlot[];
   currentHp: number;

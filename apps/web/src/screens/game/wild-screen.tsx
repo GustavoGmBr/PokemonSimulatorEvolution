@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { ArrowUp, Compass, Crosshair, Footprints, HeartPulse, Lock, Search, Settings2, Sparkles, Star, Swords, Users, X } from 'lucide-react';
+import { ArrowUp, Compass, Crosshair, Footprints, Ghost, HeartPulse, Lock, Search, Settings2, Sparkles, Star, Swords, Users, X } from 'lucide-react';
 import { getWildMap, regionNames, wildMaps, type WildMapId } from '@pokesim-evolution/data/wild-maps';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { getTrainerSprite } from '@/lib/trainer-sprites';
 import { canFight, faintedTeamMessage, fieldHealCost, healTeamInField } from '@/lib/pokemon-center';
 import {
   availableMaps, canChooseMap, canSpawn, chanceOfStars, clampLevels, completedGenerations, defaultSettings, hordeCharm, hordeCharmPrice,
-  hordeOdds, isCleared, levelCap, minWildLevel, pendingSpawns, searchMap, settingsOf, shinyChance, spawnNext, unlockedRegions, wildBadges,
+  completedDexes, extraRollsOf, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, levelCap, minWildLevel, pendingSpawns, searchMap, settingsOf, shadowChance, shinyChance, shinyOdds, spawnNext, unlockedRegions, wildBadges,
   wildPopulation, type HordeOdds, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
 } from '@/lib/wild';
 import { exploreActionFor, getExploreKeys, useExploreKeys } from '@/lib/controls';
@@ -30,6 +30,7 @@ const WildTeamDialog = lazy(() => import('./wild-team-dialog'));
 const DirectCaptureDialog = lazy(() => import('./direct-capture-dialog'));
 import '@/styles/iv.css';
 import '@/styles/wild.css';
+import '@/styles/shadow.css';
 import { playEffect } from '@/lib/sfx';
 
 type Props = { save: JourneySave; game: GameState; change: ChangeGame };
@@ -51,10 +52,15 @@ function encounterName(encounter: WildEncounter) {
 }
 
 /** Selo ao lado do nome do selvagem: ✦ se for brilhante e as estrelas de IV de 1 a 4, sempre em 4 casas (★★☆☆ = 2 estrelas). */
-function TagStars({ subject }: { subject: Pick<WildEncounter, 'shiny' | 'ivs'> }) {
+const hordeShinies = (encounter: WildEncounter) => encounter.horde?.filter((member) => member.shiny).length ?? 0;
+const hordeShadows = (encounter: WildEncounter) => encounter.horde?.filter((member) => member.shadow).length ?? 0;
+const hordeLowest = (encounter: WildEncounter) => Math.min(...(encounter.horde ?? [{ level: encounter.level }]).map((member) => member.level));
+
+function TagStars({ subject }: { subject: Pick<WildEncounter, 'shiny' | 'shadow' | 'ivs'> }) {
   const stars = ivStars(subject.ivs);
   return (
     <>
+      {subject.shadow && <b className="wild-shadow-mark" aria-hidden="true">◆</b>}
       {subject.shiny && <b className="wild-shiny-mark" aria-hidden="true">✦</b>}
       {stars >= 1 && (
         <span className="wild-rate" data-stars={stars} aria-hidden="true">
@@ -313,19 +319,22 @@ function WildWorld(props: WorldProps) {
               }}>
               <div className="wild-body wild-body-pokemon" data-grade={grade ?? undefined}>
                 {grade && <span className="wild-aura" aria-hidden="true" />}
-                {entry?.sprite && encounter.horde?.slice(1).map((_, slot) => (
-                  <span key={slot} className="wild-sprite wild-echo" aria-hidden="true" data-slot={slot}
-                    style={{ backgroundImage: `url("${spriteSheetUrl(entry.sprite, false)}")` }} />
+                {entry?.sprite && encounter.horde?.slice(1).map((member, slot) => (
+                  <span key={slot} className={member.shadow ? 'wild-sprite wild-echo shadow-aura' : 'wild-sprite wild-echo'} aria-hidden="true" data-slot={slot}
+                    style={{ backgroundImage: `url("${spriteSheetUrl(entry.sprite, member.shiny)}")` }} />
                 ))}
                 {entry?.sprite && (
-                  <span className="wild-sprite" role="img"
+                  <span className={encounter.shadow ? 'wild-sprite shadow-aura' : 'wild-sprite'} role="img"
                     aria-label={encounter.horde
-                      ? `Horda de ${encounter.horde.length} ${encounterName(encounter)}, nível ${Math.min(...encounter.horde)} a ${encounter.level}`
-                      : `${encounterName(encounter)}, nível ${encounter.level}${encounter.shiny ? ', brilhante' : ''}${ivStars(encounter.ivs) >= 1 ? `, ${ivStars(encounter.ivs)} ${ivStars(encounter.ivs) === 1 ? 'estrela' : 'estrelas'}` : ''}`}
+                      ? `Horda de ${encounter.horde.length} ${encounterName(encounter)}, nível ${Math.min(...encounter.horde.map((member) => member.level))} a ${encounter.level}${hordeShadows(encounter) ? `, ${hordeShadows(encounter)} Shadow` : ''}${hordeShinies(encounter) ? `, ${hordeShinies(encounter)} brilhante${hordeShinies(encounter) > 1 ? 's' : ''}` : ''}`
+                      : `${encounterName(encounter)}, nível ${encounter.level}${encounter.shadow ? ', Shadow' : ''}${encounter.shiny ? ', brilhante' : ''}${ivStars(encounter.ivs) >= 1 ? `, ${ivStars(encounter.ivs)} ${ivStars(encounter.ivs) === 1 ? 'estrela' : 'estrelas'}` : ''}`}
                     style={{ backgroundImage: `url("${spriteSheetUrl(entry.sprite, encounter.shiny)}")` }} />
                 )}
                 <span className="wild-tag" data-grade={grade ?? undefined} data-horde={encounter.horde ? 'true' : undefined}>
-                  {encounter.horde ? <>Horda ×{encounter.horde.length} · {encounterName(encounter)} · Nv {Math.min(...encounter.horde)}{Math.min(...encounter.horde) === encounter.level ? '' : `–${encounter.level}`}</> : <>
+                  {encounter.horde ? <>
+                    {encounter.shadow && <b className="wild-shadow-mark" aria-hidden="true">◆{hordeShadows(encounter) > 1 ? `×${hordeShadows(encounter)}` : ''} </b>}
+                    {encounter.shiny && <b className="wild-shiny-mark" aria-hidden="true">✦{hordeShinies(encounter) > 1 ? `×${hordeShinies(encounter)}` : ''} </b>}
+                    Horda ×{encounter.horde.length} · {encounterName(encounter)} · Nv {hordeLowest(encounter)}{hordeLowest(encounter) === encounter.level ? '' : `–${encounter.level}`}</> : <>
                     <TagStars subject={encounter} />
                     {encounterName(encounter)} · Nv {encounter.level}
                   </>}
@@ -379,9 +388,13 @@ function LevelField({ label, value, min, max, onChange }: {
 }
 
 /** A tela de configuração: região, faixa de nível e mapa, antes de procurar selvagens (como no jogo antigo). */
-function WildSetup({ badges, population, horde, teamLevel, settings, onChange, board, onSearch, onResume, message }: {
+function WildSetup({ badges, population, horde, shiny, shadow, teamLevel, settings, onChange, board, onSearch, onResume, message }: {
   badges: number;
   horde: HordeOdds | null;
+  /** Shiny Charm: se está na mochila e a chance melhorada da região escolhida (nula se a Pokédex dela não está completa) */
+  shiny: { charm: boolean; boosted: number | null };
+  /** Amuleto Shadow: o mesmo, para a chance de Shadow */
+  shadow: { charm: boolean; boosted: number | null };
   population: WildPopulation;
   teamLevel: number | undefined;
   settings: WildSettings;
@@ -451,16 +464,22 @@ function WildSetup({ badges, population, horde, teamLevel, settings, onChange, b
                   <li>Pokémon por mapa: <b>{population.total}</b>, até <b>{population.capacity}</b> ao mesmo tempo</li>
                 </> : <li>Encontros contínuos, até <b>{population.capacity}</b> Pokémon ao mesmo tempo</li>}
                 <li>Mapas com Pokémon nesta região: <b>{maps.length}</b> de {wildMaps.length}</li>
-                <li>Brilhante: <b>{oneIn(shinyChance)}</b></li>
+                <li>Brilhante: <b>{oneIn(shinyChance)}</b>{shiny.charm && <>
+                  {' '}· com o Amuleto Brilhante: <b>{shiny.boosted ? oneIn(shiny.boosted) : 'inativo nesta região'}</b>{' '}
+                  <small>(só vale nas regiões com a Pokédex toda capturada)</small></>}</li>
+                <li>Shadow <span className="shadow-mark">◆</span>: <b>{oneIn(shadowChance)}</b>, sempre com IVs perfeitos{shadow.charm && <>
+                  {' '}· com o Amuleto Shadow: <b>{shadow.boosted ? oneIn(shadow.boosted) : 'inativo nesta região'}</b>{' '}
+                  <small>(só vale nas regiões com a Pokédex toda capturada)</small></>}</li>
                 <li>
                   Hordas: {horde
-                    ? <><b>{Math.round(horde.chance * 100)}%</b> dos encontros, com <b>{horde.minSize} a {horde.maxSize}</b> Pokémon <small>(brilho e IVs de cada um saem ao começar a batalha)</small></>
+                    ? <><b>{Math.round(horde.chance * 100)}%</b> dos encontros, com <b>{horde.minSize} a {horde.maxSize}</b> Pokémon <small>(o brilho de cada um aparece no mapa; os IVs só ao clicar no Pokémon, na batalha)</small></>
                     : <b>desativadas</b>} {!horde && <small>(compre o Amuleto de Horda na Loja por ₽ {hordeCharmPrice.toLocaleString('pt-BR')})</small>}
                 </li>
                 <li><span className="wild-stars" data-stars="3">★★★</span> IVs excelentes: <b>≈ {oneIn(chanceOfStars(3))}</b></li>
                 <li><span className="wild-stars" data-stars="4">★★★★</span> IVs perfeitos: <b>≈ {oneIn(chanceOfStars(4))}</b></li>
                 <li className="text-muted-foreground">
-                  Os especiais (<span className="wild-legend" data-grade="shiny">brilhante</span>,{' '}
+                  Os especiais (<span className="wild-legend" data-grade="shadow">Shadow</span>,{' '}
+                  <span className="wild-legend" data-grade="shiny">brilhante</span>,{' '}
                   <span className="wild-legend" data-grade="great">3★</span>,{' '}
                   <span className="wild-legend" data-grade="perfect">4★</span>) ganham destaque e um aviso no mapa.
                 </li>
@@ -583,7 +602,7 @@ export default function WildScreen({ save, game, change }: Props) {
       return text && grade ? [{ id: encounter.id, text, grade }] : [];
     });
     if (!news.length) return;
-    if (news.some((alert) => alert.grade === 'shiny')) playEffect('shiny');
+    if (news.some((alert) => alert.grade === 'shiny' || alert.grade === 'shadow')) playEffect('shiny');
     setAlerts((current) => [...current, ...news].slice(-3));
     for (const { id } of news) {
       timers.current.push(window.setTimeout(() => setAlerts((current) => current.filter((alert) => alert.id !== id)), 9000));
@@ -633,7 +652,7 @@ export default function WildScreen({ save, game, change }: Props) {
       const currentPopulation = wildPopulation(state.progress);
       const level = currentPopulation.continuous ? averageLevel(state.collection.team) : undefined;
       const horde = hordeOdds(completedGenerations(state.progress), (state.progress.bag[hordeCharm] ?? 0) > 0);
-      const board = state.wild && spawnNext(state.wild, wildBadges(state.progress), currentPopulation, level, Math.random, horde);
+      const board = state.wild && spawnNext(state.wild, wildBadges(state.progress), currentPopulation, level, Math.random, horde, extraRollsOf(state.progress));
       return board ? { ...state, wild: board } : 'Nada a fazer.';
     });
   }
@@ -780,7 +799,7 @@ export default function WildScreen({ save, game, change }: Props) {
             <div className="wild-alerts" role="alert">
               {alerts.map((alert) => (
                 <p key={alert.id} className="wild-alert" data-grade={alert.grade}>
-                  {alert.grade === 'shiny' ? <Sparkles aria-hidden="true" /> : <Star aria-hidden="true" />}
+                  {alert.grade === 'shiny' ? <Sparkles aria-hidden="true" /> : alert.grade === 'shadow' ? <Ghost aria-hidden="true" /> : <Star aria-hidden="true" />}
                   <span>{alert.text}</span>
                   <button type="button" aria-label="Dispensar aviso" onClick={() => setAlerts((current) => current.filter((entry) => entry.id !== alert.id))}><X /></button>
                 </p>
@@ -821,7 +840,9 @@ export default function WildScreen({ save, game, change }: Props) {
           )}
         </>
       ) : (
-        <WildSetup badges={badges} population={population} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
+        <WildSetup badges={badges} population={population} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
+          shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, boosted: shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, completedDexes(progress).includes(settings.region), shinyRollsOf(progress)).boosted }}
+          shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, boosted: shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, completedDexes(progress).includes(settings.region), shadowRollsOf(progress)).boosted }} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
           onSearch={() => startSearch()} onResume={() => { setMessage(null); setView('map'); }} />
       )}
 

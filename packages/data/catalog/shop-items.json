@@ -1158,21 +1158,28 @@
   "name": "shiny-charm",
   "displayName": "Shiny Charm",
   "category": "buff",
-  "description": "Aumenta as rolagens shiny somente nas gerações cuja Pokédex foi totalmente capturada. Cada geração é ativada separadamente; exige o amuleto na mochila.",
+  "description": "Aumenta as rolagens shiny somente nas gerações cuja Pokédex foi totalmente capturada: 1 rolagem extra (1 em 2.048 em Kanto), mais 1 por geração concluída da 2ª à 9ª, chegando a 9. Cada geração é ativada separadamente; exige o amuleto na mochila.",
   "price": 225000
+ },
+ {
+  "name": "shadow-charm",
+  "displayName": "Shadow Charm",
+  "category": "buff",
+  "description": "Aumenta as rolagens de Pokémon Shadow (1 em 12.288, sempre com IVs perfeitos) somente nas gerações cuja Pokédex foi totalmente capturada: 1 rolagem extra (1 em 6.144 em Kanto), mais 1 por geração concluída da 2ª à 9ª, chegando a 9. Cada geração é ativada separadamente; exige o amuleto na mochila.",
+  "price": 300000
  },
  {
   "name": "catching-charm",
   "displayName": "Catch Charm",
   "category": "buff",
-  "description": "Aumenta a chance de captura conforme os desafios da região vencidos, até 30%.",
+  "description": "Aumenta a chance de captura conforme os desafios vencidos na região do Pokémon (8 ginásios, a Elite dos 4 e o campeão), até 30%. O limite sobe 5% por geração concluída da 2ª à 9ª, chegando a 70%. No Novo Jogo+ vale o limite em todas as regiões. Enquanto estiver na mochila.",
   "price": 150000
  },
  {
   "name": "horde-charm",
   "displayName": "Horde Charm",
   "category": "buff",
-  "description": "Libera as hordas nos Selvagens: 10% dos Pokémon que aparecem vêm em grupo de 2 ou 3, todos da mesma espécie. Cada geração concluída soma 5% à chance (até 55%) e, a cada 3 gerações, cabe mais um Pokémon na horda (até 5). Brilho e IVs de cada um só são sorteados quando a batalha começa. Enquanto estiver na mochila.",
+  "description": "Libera as hordas nos Selvagens: 10% dos Pokémon que aparecem vêm em grupo de 2 ou 3, todos da mesma espécie. Cada geração concluída soma 5% à chance (até 55%) e, a cada 3 gerações, cabe mais um Pokémon na horda (até 5). O brilho de cada um aparece no mapa; os IVs só são revelados ao clicar no Pokémon na batalha. Enquanto estiver na mochila.",
   "price": 35000
  }
 ]

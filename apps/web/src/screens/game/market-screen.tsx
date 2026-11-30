@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, Coins, Lock, Pin, PinOff, RefreshCw, Search, ShoppingBag, Sparkles } from 'lucide-react';
+import { Bell, Coins, Ghost, Lock, Pin, PinOff, RefreshCw, Search, ShoppingBag, Sparkles } from 'lucide-react';
 import { getPokemon, normalizeDexSearch, typeLabels } from '@pokesim-evolution/data/pokedex';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -84,15 +84,16 @@ function BuyTab({ entries, money, now, loading, change, setMessage }: {
 }) {
   const [stars, setStars] = useState(0);
   const [shinyOnly, setShinyOnly] = useState(false);
+  const [shadowOnly, setShadowOnly] = useState(false);
   const [type, setType] = useState('');
   const [generation, setGeneration] = useState(0);
   const left = msUntilRefresh(now);
-  const filtered = stars > 0 || shinyOnly || type !== '' || generation > 0;
+  const filtered = stars > 0 || shinyOnly || shadowOnly || type !== '' || generation > 0;
 
-  const highlights = entries.filter((entry) => entry.available && (entry.shiny || ivStars(entry.ivs) >= maxStars));
+  const highlights = entries.filter((entry) => entry.available && (entry.shiny || entry.shadow || ivStars(entry.ivs) >= maxStars));
   const visible = entries.filter((entry) => {
     const info = getPokemon(entry.species);
-    return ivStars(entry.ivs) >= stars && (!shinyOnly || entry.shiny) && (!type || info?.types.includes(type)) && (!generation || info?.generation === generation);
+    return ivStars(entry.ivs) >= stars && (!shinyOnly || entry.shiny) && (!shadowOnly || entry.shadow) && (!type || info?.types.includes(type)) && (!generation || info?.generation === generation);
   });
 
   function act(update: Parameters<ChangeGame>[0], success: string) {
@@ -119,7 +120,7 @@ function BuyTab({ entries, money, now, loading, change, setMessage }: {
         <p className="market-alert" role="status">
           <Bell aria-hidden="true" /> Destaque no estoque: {highlights.map((entry) => {
             const info = getPokemon(entry.species);
-            return `${entry.shiny ? '✦ ' : ''}${info?.displayName ?? `#${entry.species}`} (${'★'.repeat(ivStars(entry.ivs))})`;
+            return `${entry.shadow ? '◆ ' : ''}${entry.shiny ? '✦ ' : ''}${info?.displayName ?? `#${entry.species}`} (${'★'.repeat(ivStars(entry.ivs))})`;
           }).join(', ')}
         </p>
       )}
@@ -132,6 +133,7 @@ function BuyTab({ entries, money, now, loading, change, setMessage }: {
             </button>
           ))}
           <button type="button" aria-pressed={shinyOnly} onClick={() => setShinyOnly((value) => !value)}><Sparkles aria-hidden="true" /> Brilhante</button>
+          <button type="button" aria-pressed={shadowOnly} onClick={() => setShadowOnly((value) => !value)}><Ghost aria-hidden="true" /> Shadow</button>
         </div>
         <select className="pc-select" aria-label="Tipo" value={type} onChange={(event) => setType(event.target.value)}>
           <option value="">Todos os tipos</option>
@@ -160,7 +162,8 @@ function BuyTab({ entries, money, now, loading, change, setMessage }: {
           return (
             <li key={entry.id} className="market-card" data-grade={gradeOf(entry) ?? undefined} data-sold={!entry.available} data-pinned={entry.favorite}>
               <div className="market-art">
-                {info ? <GameSprite sprite={info.sprite} shiny={entry.shiny} label={name} className="market-sprite" /> : <span className="market-sprite" />}
+                {info ? <GameSprite sprite={info.sprite} shiny={entry.shiny} shadow={entry.shadow} label={name} className="market-sprite" /> : <span className="market-sprite" />}
+                {entry.shadow && <span className="market-tag market-tag-shadow"><Ghost aria-hidden="true" /> Shadow</span>}
                 {entry.shiny && <span className="market-tag market-tag-shiny"><Sparkles aria-hidden="true" /> Brilhante</span>}
                 {locked && <span className="market-tag market-tag-lock" title="Região bloqueada: preço dobrado"><Lock aria-hidden="true" /> ×2</span>}
                 {!entry.available && <span className="market-sold">Vendido</span>}

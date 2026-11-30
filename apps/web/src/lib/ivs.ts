@@ -77,23 +77,29 @@ export function readIvs(value: unknown, seed: string): Ivs {
   return rollIvs(seededRandom(seed));
 }
 
-/** Os casos especiais de um selvagem, do mais ao menos chamativo: brilhante (dourado), 4★ (vermelho), 3★ (azul). */
-export type Grade = 'shiny' | 'perfect' | 'great';
+/** Quem pode ser Shadow (campo opcional: ausente = comum). */
+export type Special = { shiny: boolean; shadow?: boolean; ivs: Ivs };
 
-export function gradeOf(subject: { shiny: boolean; ivs: Ivs }): Grade | null {
+/** Os casos especiais de um selvagem, do mais ao menos chamativo: Shadow (roxo), brilhante (dourado), 4★ (vermelho), 3★ (azul). */
+export type Grade = 'shadow' | 'shiny' | 'perfect' | 'great';
+
+export function gradeOf(subject: Special): Grade | null {
+  if (subject.shadow) return 'shadow';
   if (subject.shiny) return 'shiny';
   const stars = ivStars(subject.ivs);
   return stars >= 4 ? 'perfect' : stars >= alertStars ? 'great' : null;
 }
 
-export function isSpecial(subject: { shiny: boolean; ivs: Ivs }) {
+export function isSpecial(subject: Special) {
   return gradeOf(subject) !== null;
 }
 
 /** Mensagem de aviso quando um Pokémon especial aparece no mapa. */
-export function specialMessage(name: string, subject: { shiny: boolean; ivs: Ivs }): string | null {
+export function specialMessage(name: string, subject: Special): string | null {
   const stars = ivStars(subject.ivs);
   const starred = stars >= alertStars;
+  if (subject.shadow && subject.shiny) return `◆ ${name} Shadow brilhante apareceu no mapa!`;
+  if (subject.shadow) return `◆ ${name} Shadow apareceu no mapa!`;
   if (subject.shiny && starred) return `✦ ${name} brilhante e ${starText(stars)} apareceu no mapa!`;
   if (subject.shiny) return `✦ ${name} brilhante apareceu no mapa!`;
   if (stars >= 4) return `${starText(4)} ${name} com IVs perfeitos apareceu no mapa!`;
@@ -102,17 +108,18 @@ export function specialMessage(name: string, subject: { shiny: boolean; ivs: Ivs
 }
 
 /** Selo curto para mostrar ao lado do nome: "✦", "★★★", "✦ ★★★★"… (nada para os comuns). */
-export function gradeBadge(subject: { shiny: boolean; ivs: Ivs }): string {
+export function gradeBadge(subject: Special): string {
   const stars = ivStars(subject.ivs);
-  return [subject.shiny ? '✦' : '', stars >= alertStars ? starText(stars) : ''].filter(Boolean).join(' ');
+  return [subject.shadow ? '◆' : '', subject.shiny ? '✦' : '', stars >= alertStars ? starText(stars) : ''].filter(Boolean).join(' ');
 }
 
-export const gradeNames: Record<Grade, string> = { shiny: 'Brilhante', perfect: 'IVs perfeitos', great: 'IVs excelentes' };
+export const gradeNames: Record<Grade, string> = { shadow: 'Shadow', shiny: 'Brilhante', perfect: 'IVs perfeitos', great: 'IVs excelentes' };
 
 /** Frase curta para o destaque na ficha do Pokémon ("✦ Brilhante · ★★★★ IVs perfeitos"). */
-export function specialSummary(subject: { shiny: boolean; ivs: Ivs }): string | null {
+export function specialSummary(subject: Special): string | null {
   const stars = ivStars(subject.ivs);
   const starred = stars >= alertStars ? `${starText(stars)} ${stars >= 4 ? 'IVs perfeitos' : 'IVs excelentes'}` : null;
+  if (subject.shadow) return `◆ Shadow${subject.shiny ? ' brilhante' : ''} · ${starred ?? `${starText(stars)}`}`;
   if (subject.shiny) return starred ? `✦ Brilhante · ${starred}` : '✦ Pokémon brilhante';
   return starred;
 }

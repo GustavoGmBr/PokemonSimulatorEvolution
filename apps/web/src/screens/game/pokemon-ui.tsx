@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Footprints, Heart, Sparkles } from 'lucide-react';
+import { Footprints, Ghost, Heart, Sparkles } from 'lucide-react';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
 import { alertStars, ivStars, starText } from '@/lib/ivs';
 import { battleMoves } from '@pokesim-evolution/data/battle-data';
@@ -21,7 +21,7 @@ export function pokemonName(pokemon: OwnedPokemon) {
 
 export function describePokemon(pokemon: OwnedPokemon) {
   const stars = ivStars(pokemon.ivs);
-  return `${pokemonName(pokemon)}, nível ${pokemon.level}${pokemon.shiny ? ', brilhante' : ''}${stars >= alertStars ? `, ${stars} estrelas` : ''}${pokemon.favorite ? ', favorito' : ''}`;
+  return `${pokemonName(pokemon)}, nível ${pokemon.level}${pokemon.shadow ? ', Shadow' : ''}${pokemon.shiny ? ', brilhante' : ''}${stars >= alertStars ? `, ${stars} estrelas` : ''}${pokemon.favorite ? ', favorito' : ''}`;
 }
 
 /** Sprite do jogo (quadro frontal da folha), na versão brilhante quando for o caso. */
@@ -29,14 +29,14 @@ export function PokemonSprite({ pokemon, className = 'pc-sprite' }: { pokemon: O
   const form = formOf(pokemon);
   const local = form && localFormSprite(form.name);
   const sprite = local ?? getPokemon(pokemon.species)?.sprite;
-  if (form && !local) return <span className={className}><img key={`${form.spriteId}:${pokemon.shiny}`} className="pokemon-form-preview" src={remoteFormSprite(form.spriteId, pokemon.shiny)} alt=""
+  if (form && !local) return <span className={pokemon.shadow ? `${className} shadow-aura` : className}><img key={`${form.spriteId}:${pokemon.shiny}`} className="pokemon-form-preview" src={remoteFormSprite(form.spriteId, pokemon.shiny)} alt=""
     onError={(event) => { if (sprite && !event.currentTarget.dataset.fallback) {
       event.currentTarget.dataset.fallback = 'true';
       event.currentTarget.src = spriteSheetUrl(sprite, pokemon.shiny);
       event.currentTarget.classList.add('pokemon-form-fallback');
     } }} /></span>;
   return sprite
-    ? <GameSprite sprite={sprite} shiny={pokemon.shiny} className={className} />
+    ? <GameSprite sprite={sprite} shiny={pokemon.shiny} shadow={pokemon.shadow} className={className} />
     : <span className={`${className} pc-sprite-missing`} aria-hidden="true" />;
 }
 
@@ -44,6 +44,7 @@ export function PokemonMarks({ pokemon }: { pokemon: OwnedPokemon }) {
   const stars = ivStars(pokemon.ivs);
   return (
     <>
+      {pokemon.shadow && <Ghost className="pc-mark pc-mark-shadow" aria-hidden="true" />}
       {pokemon.shiny && <Sparkles className="pc-mark pc-mark-shiny" aria-hidden="true" />}
       {stars >= alertStars && (
         <span className="pc-mark-stars" data-grade={stars >= 4 ? 'perfect' : 'great'} aria-hidden="true">{starText(stars)}</span>

@@ -2,7 +2,7 @@
 // Mesmas regras do jogo antigo. Tudo aqui é puro: o sorteio recebe a função aleatória.
 import { getWildSpecies, wildSpecies } from '@pokesim-evolution/data/wild-species';
 import type { GameState, GameUpdate } from './game-state';
-import { ivStars, readIvs, rollIvs, type Ivs, type Random } from './ivs';
+import { ivStars, perfectIvs, readIvs, rollIvs, type Ivs, type Random } from './ivs';
 import { addPokemon, createPokemon, createUid, pokedexTotal, removePokemon, type OwnedPokemon } from './pokemon-collection';
 import { unlockedRegions } from './wild';
 
@@ -14,7 +14,10 @@ export const marketShinyDenominator = 4086;
 export const marketBasePrice = 10_000;
 const minMarketStars = 2;
 
-export type MarketEntry = { id: string; species: number; shiny: boolean; ivs: Ivs; price: number; available: boolean; favorite: boolean };
+/** Chance de um Pokémon do mercado ser Shadow: 1 em 12.288 (a mesma dos selvagens, sem amuleto). Sempre com IVs perfeitos. */
+export const marketShadowDenominator = 12288;
+
+export type MarketEntry = { id: string; species: number; shiny: boolean; shadow?: boolean; ivs: Ivs; price: number; available: boolean; favorite: boolean };
 export type MarketStock = { period: number; entries: MarketEntry[] };
 
 export const marketPeriod = (now: number) => Math.floor(now / marketRefreshMs);
@@ -25,9 +28,9 @@ export const isRegionUnlocked = (species: number) => {
   return region !== undefined && unlockedRegions().includes(region);
 };
 
-/** Preço de um Pokémon do mercado: ₽ 10.000; ×2 se a região ainda está bloqueada; ×5 shiny; ×1,5 com 3★ e ×2 com 4★. */
-export function marketPrice(regionUnlocked: boolean, shiny: boolean, stars: number) {
-  return Math.floor(marketBasePrice * (regionUnlocked ? 1 : 2) * (shiny ? 5 : 1) * (stars === 4 ? 2 : stars === 3 ? 1.5 : 1));
+/** Preço de um Pokémon do mercado: ₽ 10.000; ×2 se a região ainda está bloqueada; ×5 shiny; ×8 Shadow; ×1,5 com 3★ e ×2 com 4★. */
+export function marketPrice(regionUnlocked: boolean, shiny: boolean, stars: number, shadow = false) {
+  return Math.floor(marketBasePrice * (regionUnlocked ? 1 : 2) * (shiny ? 5 : 1) * (shadow ? 8 : 1) * (stars === 4 ? 2 : stars === 3 ? 1.5 : 1));
 }
 
 /** Valor base de cada bola na venda (preço do jogo antigo); as demais bolas valem como a Poké Bola. */
@@ -57,11 +60,12 @@ function rollEntries(count: number, taken: ReadonlySet<number>, random: Random):
   while (entries.length < count && pool.length > 0) {
     const species = pool.splice(Math.floor(random() * pool.length), 1)[0]!;
     const shiny = Math.floor(random() * marketShinyDenominator) === 0;
-    let ivs = rollIvs(random);
+    const shadow = Math.floor(random() * marketShadowDenominator) === 0;
+    let ivs = shadow ? perfectIvs() : rollIvs(random);
     while (ivStars(ivs) < minMarketStars) ivs = rollIvs(random);
     entries.push({
-      id: createUid(), species: species.id, shiny, ivs, available: true, favorite: false,
-      price: marketPrice(isRegionUnlocked(species.id), shiny, ivStars(ivs)),
+      id: createUid(), species: species.id, shiny, ...(shadow ? { shadow } : {}), ivs, available: true, favorite: false,
+      price: marketPrice(isRegionUnlocked(species.id), shiny, ivStars(ivs), shadow),
     });
   }
   return entries;
@@ -119,7 +123,7 @@ export function buyEntry(id: string, now: number): GameUpdate {
     if (!entry) return 'Este Pokémon não está mais no estoque. Veja as novas ofertas.';
     if (!entry.available) return 'Este Pokémon já foi comprado.';
     if (state.progress.money < entry.price) return 'Dinheiro insuficiente.';
-    const collection = addPokemon(state.collection, createPokemon(entry.species, { level: 1, shiny: entry.shiny, ivs: entry.ivs, ball: 'poke-ball' }));
+    const collection = addPokemon(state.collection, createPokemon(entry.species, { level: 1, shiny: entry.shiny, shadow: entry.shadow, ivs: entry.ivs, ball: 'poke-ball' }));
     if (typeof collection === 'string') return collection;
     const { progress } = state;
     return {
@@ -155,7 +159,8 @@ function readEntry(value: unknown): MarketEntry | null {
   if (typeof species !== 'number' || !Number.isSafeInteger(species) || species < 1 || species > pokedexTotal) return null;
   if (typeof price !== 'number' || !Number.isSafeInteger(price) || price < 0) return null;
   return {
-    id: value.id, species, price, shiny: value.shiny === true, ivs: readIvs(value.ivs, value.id),
+    id: value.id, species, price, shiny: value.shiny === true, ...(value.shadow === true ? { shadow: true } : {}),
+    ivs: value.shadow === true ? perfectIvs() : readIvs(value.ivs, value.id),
     available: value.available !== false, favorite: value.favorite === true,
   };
 }
