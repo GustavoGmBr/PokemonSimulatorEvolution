@@ -9,7 +9,6 @@ import { perfectChance, perfectIvs, readIvs, rollIvs, starThresholds, type Ivs }
 
 /** Quantos Pokémon aparecem ao todo em cada mapa, e quantos podem estar soltos ao mesmo tempo. */
 const initialSpawns = 8;
-const initialCapacity = 4;
 const maximumCapacity = 15;
 const maximumSpawns = maximumCapacity * 2;
 
@@ -21,30 +20,40 @@ export function completedGenerations(progress: CompletionProgress) {
     circuits.every(({ champion }) => progress.challenges.defeated.includes(champion.slug))).length;
 }
 
-/**
- * Etapas vencidas da campanha, três por região: todos os ginásios, depois toda a Elite dos 4 e depois o campeão.
- * No Novo Jogo+ (jogo zerado) todas valem.
- */
-export function populationSteps(progress: CompletionProgress) {
-  const total = challenges.regions.length * 3;
-  if (progress.cycle > 0) return { done: total, total };
+/** Região 0 = o mapa misto, com as espécies de todas as gerações liberadas (só depois de completar todas as regiões). */
+export const mixedRegion = 0;
+
+/** Etapas de cada região: 0 começo, 1 todos os ginásios, 2 toda a Elite dos 4, 3 o campeão. No Novo Jogo+ (jogo zerado) todas valem. */
+export function regionStage(progress: CompletionProgress, region: number): 0 | 1 | 2 | 3 {
+  if (progress.cycle > 0) return 3;
+  const circuits = challenges.regions[region - 1]?.circuits;
+  if (!circuits) return 0;
   const defeated = (entries: readonly { slug: string }[]) => entries.every(({ slug }) => progress.challenges.defeated.includes(slug));
-  const done = challenges.regions.reduce((sum, { circuits }) => {
-    const gyms = circuits.flatMap((circuit) => circuit.gyms), elite = circuits.flatMap((circuit) => circuit.elite);
-    return sum + (defeated(gyms) ? (defeated(elite) ? (defeated(circuits.map((circuit) => circuit.champion)) ? 3 : 2) : 1) : 0);
-  }, 0);
-  return { done, total };
+  if (!defeated(circuits.flatMap((circuit) => circuit.gyms))) return 0;
+  if (!defeated(circuits.flatMap((circuit) => circuit.elite))) return 1;
+  return defeated(circuits.map((circuit) => circuit.champion)) ? 3 : 2;
 }
 
-/** Quantos Pokémon cabem no mapa: de 4 a 15 conforme as etapas da campanha (ginásios, Elite e campeão de cada região). */
-export function wildPopulation(progress: CompletionProgress) {
-  const continuous = progress.cycle > 0;
-  const { done, total } = populationSteps(progress);
-  const capacity = initialCapacity + Math.round((maximumCapacity - initialCapacity) * done / total);
-  return { continuous, capacity, total: capacity * 2 };
+/** O mapa misto só abre com todas as regiões completas (ou no Novo Jogo+). */
+export const mixedUnlocked = (progress: CompletionProgress) => completedGenerations(progress) === challenges.regions.length;
+
+/**
+ * Pokémon no mapa de uma região, conforme o avanço nela: `min`–`max` soltos ao mesmo tempo (sorteado a cada mapa) e `total` no mapa.
+ * Começo 3–4 e 8; ginásios 4–6 e 12; Elite 6–8 e 15; campeão 10 e 20. O mapa misto tem 15 soltos e 30 no total.
+ */
+const populationStages = [
+  { min: 3, max: 4, total: 8 }, { min: 4, max: 6, total: 12 }, { min: 6, max: 8, total: 15 }, { min: 10, max: 10, total: 20 },
+] as const;
+const mixedPopulation = { min: 15, max: 15, total: 30 };
+
+export function wildPopulation(progress: CompletionProgress, region: number) {
+  if (region === mixedRegion) return { ...mixedPopulation, capacity: mixedPopulation.max };
+  const stage = populationStages[regionStage(progress, region)];
+  return { ...stage, capacity: stage.max };
 }
 
-export type WildPopulation = ReturnType<typeof wildPopulation>;
+/** `capacity` é o máximo de soltos ao mesmo tempo; o mapa sorteia um valor entre `min` e `max`. */
+export type WildPopulation = { min: number; max: number; capacity: number; total: number };
 /** Chance de um selvagem ser brilhante (1 em 4096). */
 export const shinyChance = 1 / 4096;
 
@@ -146,6 +155,8 @@ const noIvs: Ivs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
 export type WildBoard = {
   id: string; region: number; map: WildMapId; minLevel: number; maxLevel: number; chosenMap: WildMapId | null;
   total: number; pending: number; encounters: WildEncounter[];
+  /** Quantos podem estar soltos ao mesmo tempo neste mapa (sorteado entre o mínimo e o máximo da região). */
+  capacity?: number;
 };
 /** O que o jogador escolhe na tela de configuração antes de procurar um mapa. */
 export type WildSettings = { region: number; minLevel: number; maxLevel: number; map: WildMapId | null };
@@ -186,8 +197,11 @@ export function levelCapOf(progress: { badges: number; cycle?: number; challenge
 }
 
 /** Onde o jogador está na campanha: as insígnias liberam espécies e mapas; o teto de nível também sobe com a Elite e o campeão. */
-export type Standing = { badges: number; cap: number };
-export const standingOf = (progress: Parameters<typeof levelCapOf>[0]): Standing => ({ badges: wildBadges(progress), cap: levelCapOf(progress) });
+export type Standing = { badges: number; cap: number; /** o mapa misto está aberto (todas as regiões completas) */ mixed?: boolean };
+export const standingOf = (progress: Parameters<typeof levelCapOf>[0]): Standing => ({
+  badges: wildBadges(progress), cap: levelCapOf(progress),
+  mixed: progress.challenges ? mixedUnlocked({ cycle: progress.cycle ?? 0, challenges: progress.challenges }) : false,
+});
 
 /** Deixa a faixa de níveis dentro do limite liberado, com o mínimo nunca acima do máximo. */
 export function clampLevels(minLevel: number, maxLevel: number, cap: number): [number, number] {
@@ -242,7 +256,7 @@ export function spawnableSpecies(badges: number, unlocked: readonly number[] = u
 export function eligibleSpecies(map: WildMapId, region: number, badges: number, unlocked: readonly number[] = unlockedRegions()) {
   const types = wildMaps.find((entry) => entry.id === map)!.types as readonly string[];
   const limit = maxStage(badges);
-  return wildSpecies.filter((species) => !species.special && species.region === region &&
+  return wildSpecies.filter((species) => !species.special && (region === mixedRegion ? unlocked.includes(species.region) : species.region === region) &&
     species.types.some((type) => types.includes(type)) && stageOf(species, unlocked) <= limit);
 }
 
@@ -277,9 +291,9 @@ export function availableMaps(region: number, badges: number): WildMapId[] {
 }
 
 /** Procura um mapa novo conforme a configuração. Sem mapa escolhido, sorteia entre os possíveis; os Pokémon aparecem aos poucos. */
-export function searchMap(settings: WildSettings, { badges, cap }: Standing, population: WildPopulation, random: Random = Math.random): WildBoard | string {
+export function searchMap(settings: WildSettings, { badges, cap, mixed }: Standing, population: WildPopulation, random: Random = Math.random): WildBoard | string {
   const { region } = settings;
-  if (!unlockedRegions().includes(region)) return 'Esta região ainda está bloqueada.';
+  if (region === mixedRegion ? !mixed : !unlockedRegions().includes(region)) return region === mixedRegion ? 'Complete todas as regiões para abrir o mapa misto.' : 'Esta região ainda está bloqueada.';
   const maps = availableMaps(region, badges);
   if (!maps.length) return 'Nenhum Pokémon aparece nesta região ainda.';
 
@@ -295,7 +309,8 @@ export function searchMap(settings: WildSettings, { badges, cap }: Standing, pop
   const [minLevel, maxLevel] = clampLevels(settings.minLevel, settings.maxLevel, cap);
   return {
     id: createUid(), region, map, minLevel, maxLevel, chosenMap: settings.map,
-    total: population.total, pending: population.continuous ? 0 : population.total, encounters: [],
+    total: population.total, pending: population.total, encounters: [],
+    capacity: population.min + Math.floor(random() * (population.max - population.min + 1)),
   };
 }
 
@@ -303,8 +318,12 @@ export function pendingSpawns(board: WildBoard, population: WildPopulation) {
   return board.pending + Math.max(0, population.total - board.total);
 }
 
+/** Quantos podem estar soltos neste mapa: o sorteado na procura (mapas antigos: o máximo da região), nunca abaixo do mínimo atual. */
+export const boardCapacity = (board: WildBoard, population: WildPopulation) =>
+  Math.min(population.max, Math.max(board.capacity ?? population.max, population.min));
+
 export function canSpawn(board: WildBoard, population: WildPopulation) {
-  return board.encounters.length < population.capacity && (population.continuous || pendingSpawns(board, population) > 0);
+  return board.encounters.length < boardCapacity(board, population) && pendingSpawns(board, population) > 0;
 }
 
 /** No Novo Jogo+, a média da equipe define o nível e cada vaga pode ser reposta indefinidamente. */
@@ -314,14 +333,14 @@ export function spawnNext(board: WildBoard, standing: Standing, population: Wild
   if (!encounter) return null;
   return {
     ...board, total: Math.max(board.total, population.total),
-    pending: population.continuous ? 0 : pendingSpawns(board, population) - 1,
+    pending: pendingSpawns(board, population) - 1,
     encounters: [...board.encounters, encounter],
   };
 }
 
 /** Mapa concluído: nada mais vai aparecer e não sobrou nenhum Pokémon. */
 export function isCleared(board: WildBoard, population: WildPopulation) {
-  return !population.continuous && pendingSpawns(board, population) === 0 && board.encounters.length === 0;
+  return pendingSpawns(board, population) === 0 && board.encounters.length === 0;
 }
 
 export function removeEncounter(board: WildBoard, id: string): WildBoard {
@@ -339,7 +358,7 @@ export function readWild(value: unknown): WildBoard | null {
   const { id, region, map, pending } = value;
   const total = typeof value.total === 'number' && Number.isSafeInteger(value.total) &&
     value.total >= initialSpawns && value.total <= maximumSpawns ? value.total : initialSpawns;
-  if (typeof id !== 'string' || !id || typeof region !== 'number' || !Number.isSafeInteger(region) || region < 1 || region > 9 ||
+  if (typeof id !== 'string' || !id || typeof region !== 'number' || !Number.isSafeInteger(region) || region < 0 || region > 9 ||
       typeof map !== 'string' || !wildMapIds.includes(map) ||
       typeof pending !== 'number' || !Number.isSafeInteger(pending) || pending < 0 || pending > total) return null;
 
@@ -372,6 +391,7 @@ export function readWild(value: unknown): WildBoard | null {
   return {
     id, region, map: map as WildMapId, minLevel: whole(value.minLevel, defaultMinLevel), maxLevel: whole(value.maxLevel, 100),
     chosenMap, total, pending, encounters,
+    ...(typeof value.capacity === 'number' && Number.isSafeInteger(value.capacity) && value.capacity >= 1 && value.capacity <= maximumCapacity ? { capacity: value.capacity } : {}),
   };
 }
 

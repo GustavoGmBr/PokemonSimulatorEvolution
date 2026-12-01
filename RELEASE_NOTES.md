@@ -1,3 +1,11 @@
+## Pokémon Simulator Evolution 1.7.3
+
+- **Quantidade de Pokémon no mapa agora é por região:** cada região começa com **3–4 Pokémon soltos e 8 no total** no mapa. Ao vencer todos os ginásios dela sobe para **4–6 soltos e 12 no total**; ao vencer toda a Elite dos 4, para **6–8 soltos e 15 no total**; e ao vencer o campeão, para **10 soltos e 20 no total**. O progresso de uma região não aumenta o mapa das outras. Nas faixas (3–4, 4–6, 6–8), cada mapa novo sorteia quantos ficam soltos ao mesmo tempo. A configuração dos Selvagens mostra a regra da região escolhida.
+
+- **Mapa misto (Novo Jogo+):** com as 9 regiões completas abre a opção **Todas as gerações**, um mapa com Pokémon de todas as gerações liberadas, com **15 soltos e 30 no total**.
+
+- **Fim dos encontros contínuos:** o mapa de toda região agora tem um total finito de Pokémon (inclusive no Novo Jogo+), e acaba quando todos forem enfrentados ou capturados.
+
 ## Pokémon Simulator Evolution 1.7.2
 
 - **Quantidade de Pokémon no mapa cresce por etapas:** antes só aumentava ao vencer o campeão de uma região. Agora cada região vale três etapas: **todos os ginásios**, depois **toda a Elite dos 4** e depois o **campeão**. O número de Pokémon soltos ao mesmo tempo vai de 4 a 15 (e o total por mapa, de 8 a 30) conforme você completa essas etapas, e a configuração dos Selvagens explica a regra. Com as regiões completas os valores são os mesmos de antes, e no Novo Jogo+ continua em 15.

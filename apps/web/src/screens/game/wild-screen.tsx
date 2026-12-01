@@ -14,7 +14,7 @@ import { canFight, faintedTeamMessage, fieldHealCost, healTeamInField } from '@/
 import {
   availableMaps, canChooseMap, canSpawn, chanceOfStars, clampLevels, completedGenerations, defaultSettings, hordeCharm, hordeCharmPrice,
   completedDexes, extraRollsOf, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, minWildLevel, pendingSpawns, searchMap, settingsOf, standingOf, shadowChance, shinyChance, shinyOdds, spawnNext, unlockedRegions, wildBadges,
-  wildPopulation, type HordeOdds, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
+  boardCapacity, mixedRegion, mixedUnlocked, wildPopulation, type HordeOdds, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
 } from '@/lib/wild';
 import { exploreActionFor, getExploreKeys, useExploreKeys } from '@/lib/controls';
 import { gameActions, shortcutLabel } from './game-navigation';
@@ -388,7 +388,7 @@ function LevelField({ label, value, min, max, onChange }: {
 }
 
 /** A tela de configuração: região, faixa de nível e mapa, antes de procurar selvagens (como no jogo antigo). */
-function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, settings, onChange, board, onSearch, onResume, message }: {
+function WildSetup({ badges, cap, populationFor, mixedOpen, horde, shiny, shadow, teamLevel, settings, onChange, board, onSearch, onResume, message }: {
   badges: number;
   /** Nível máximo liberado (insígnias, Elite dos 4 e campeão) */
   cap: number;
@@ -397,7 +397,10 @@ function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, s
   shiny: { charm: boolean; boosted: number | null };
   /** Amuleto Shadow: o mesmo, para a chance de Shadow */
   shadow: { charm: boolean; boosted: number | null };
-  population: WildPopulation;
+  /** Pokémon no mapa de cada região (a mista é a 0) */
+  populationFor: (region: number) => WildPopulation;
+  /** O mapa misto (todas as gerações) abre depois de completar todas as regiões */
+  mixedOpen: boolean;
   teamLevel: number | undefined;
   settings: WildSettings;
   onChange: (settings: WildSettings) => void;
@@ -409,8 +412,11 @@ function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, s
   const explore = useExploreKeys();
   const unlocked = unlockedRegions();
   const maps = availableMaps(settings.region, badges);
+  const population = populationFor(settings.region);
+  const boardPopulation = board ? populationFor(board.region) : population;
+  const mixed = settings.region === mixedRegion;
   const mayChoose = canChooseMap();
-  const regionUnlocked = unlocked.includes(settings.region);
+  const regionUnlocked = mixed ? mixedOpen && maps.length > 0 : unlocked.includes(settings.region);
   const resumeMap = board ? getWildMap(board.map) : null;
 
   function setLevels(minLevel: number, maxLevel: number, edited: 'min' | 'max') {
@@ -431,7 +437,7 @@ function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, s
           {board && resumeMap && (
             <Button variant="secondary" onClick={onResume}>
               <Compass aria-hidden="true" /> Voltar ao mapa: {resumeMap.name}
-              <span className="wild-count">{wildCount(board, population)}</span>
+              <span className="wild-count">{wildCount(board, boardPopulation)}</span>
             </Button>
           )}
         </header>
@@ -451,19 +457,25 @@ function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, s
                   </button>
                 );
               })}
+              <button type="button" role="radio" aria-checked={mixed} disabled={!mixedOpen}
+                className="wild-choice" onClick={() => onChange({ ...settings, region: mixedRegion, map: null })}>
+                <strong>Todas as gerações</strong>
+                <span>{mixedOpen ? 'Mapa misto' : <><Lock aria-hidden="true" /> Complete todas as regiões</>}</span>
+              </button>
             </div>
           </section>
 
           <div className="wild-setup-main">
           <section className="game-panel" aria-labelledby="wild-info-title">
-            <h3 id="wild-info-title" className="game-section-title">{regionNames[settings.region - 1]} · Geração {settings.region}</h3>
+            <h3 id="wild-info-title" className="game-section-title">{mixed ? 'Todas as gerações · Mapa misto' : `${regionNames[settings.region - 1]} · Geração ${settings.region}`}</h3>
             {regionUnlocked ? (
               <ul className="wild-facts">
                 {teamLevel === undefined ? <>
                   <li>Insígnias: <b>{Math.min(badges, 8)}/8</b></li>
                   <li>Nível máximo liberado: <b>{cap}</b> <small>(sobe a cada insígnia, membro da Elite dos 4 e com o campeão)</small></li>
-                  <li>Pokémon por mapa: <b>{population.total}</b>, até <b>{population.capacity}</b> ao mesmo tempo <small>(sobe ao vencer todos os ginásios, a Elite dos 4 e o campeão de cada região)</small></li>
-                </> : <li>Encontros contínuos, até <b>{population.capacity}</b> Pokémon ao mesmo tempo</li>}
+                </> : null}
+                <li>Pokémon por mapa: <b>{population.total}</b>, <b>{population.min === population.max ? population.max : `${population.min}–${population.max}`}</b> ao mesmo tempo{!mixed && <>{' '}
+                  <small>(sobe ao vencer todos os ginásios, a Elite dos 4 e o campeão desta região)</small></>}</li>
                 <li>Mapas com Pokémon nesta região: <b>{maps.length}</b> de {wildMaps.length}</li>
                 <li>Brilhante: <b>{oneIn(shinyChance)}</b>{shiny.charm && <>
                   {' '}· com o Amuleto Brilhante: <b>{shiny.boosted ? oneIn(shiny.boosted) : 'inativo nesta região'}</b>{' '}
@@ -541,16 +553,14 @@ function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, s
 type Alert = { id: string; text: string; grade: Grade };
 
 function wildCount(board: WildBoard, population: WildPopulation) {
-  return population.continuous
-    ? `${board.encounters.length} / ${population.capacity}`
-    : `${pendingSpawns(board, population) + board.encounters.length} / ${Math.max(board.total, population.total)}`;
+  return `${pendingSpawns(board, population) + board.encounters.length} / ${Math.max(board.total, population.total)}`;
 }
 
 export default function WildScreen({ save, game, change }: Props) {
   const explore = useExploreKeys();
   const { wild, progress } = game;
-  const population = wildPopulation(progress);
-  const postGame = population.continuous;
+  const population = wildPopulation(progress, wild?.region ?? 1);
+  const postGame = progress.cycle > 0;
   const teamLevel = postGame ? averageLevel(game.collection.team) : undefined;
   const standing = standingOf(progress);
   const { badges, cap } = standing;
@@ -621,7 +631,7 @@ export default function WildScreen({ save, game, change }: Props) {
     setConfirmSearch(false);
     let error: string | null = null;
     const failure = change((state) => {
-      const board = searchMap(settings, standingOf(state.progress), wildPopulation(state.progress));
+      const board = searchMap(settings, standingOf(state.progress), wildPopulation(state.progress, settings.region));
       if (typeof board === 'string') {
         error = board;
         return board;
@@ -651,8 +661,8 @@ export default function WildScreen({ save, game, change }: Props) {
   // O simulador chama isto de tempos em tempos; sem vaga ou sem Pokémon a aparecer, nada muda.
   function spawn() {
     change((state) => {
-      const currentPopulation = wildPopulation(state.progress);
-      const level = currentPopulation.continuous ? averageLevel(state.collection.team) : undefined;
+      const currentPopulation = wildPopulation(state.progress, state.wild?.region ?? 1);
+      const level = state.progress.cycle > 0 ? averageLevel(state.collection.team) : undefined;
       const horde = hordeOdds(completedGenerations(state.progress), (state.progress.bag[hordeCharm] ?? 0) > 0);
       const board = state.wild && spawnNext(state.wild, standingOf(state.progress), currentPopulation, level, Math.random, horde, extraRollsOf(state.progress));
       return board ? { ...state, wild: board } : 'Nada a fazer.';
@@ -756,11 +766,11 @@ export default function WildScreen({ save, game, change }: Props) {
               <div className="wild-chip">
                 <strong>{map.name}</strong>
                 <span className="flex gap-1">{map.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
-                <span className="wild-count" title={postGame ? 'Pokémon no mapa' : 'Pokémon que ainda vão aparecer ou estão no mapa'}>
+                <span className="wild-count" title="Pokémon que ainda vão aparecer ou estão no mapa">
                   {wildCount(wild, population)}
                 </span>
                 <span className="wild-sub">
-                  {regionNames[wild.region - 1]} · {postGame ? `Novos encontros: Nv ${teamLevel}`
+                  {wild.region === mixedRegion ? 'Todas as gerações' : regionNames[wild.region - 1]} · {postGame ? `Novos encontros: Nv ${teamLevel}`
                     : `Nv ${wild.minLevel}–${wild.maxLevel} · ${progress.badges} ${progress.badges === 1 ? 'insígnia' : 'insígnias'}`}
                 </span>
               </div>
@@ -842,9 +852,9 @@ export default function WildScreen({ save, game, change }: Props) {
           )}
         </>
       ) : (
-        <WildSetup badges={badges} cap={cap} population={population} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
-          shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, boosted: shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, completedDexes(progress).includes(settings.region), shinyRollsOf(progress)).boosted }}
-          shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, boosted: shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, completedDexes(progress).includes(settings.region), shadowRollsOf(progress)).boosted }} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
+        <WildSetup badges={badges} cap={cap} populationFor={(region) => wildPopulation(progress, region)} mixedOpen={mixedUnlocked(progress)} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
+          shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, boosted: shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shinyRollsOf(progress)).boosted }}
+          shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, boosted: shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shadowRollsOf(progress)).boosted }} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
           onSearch={() => startSearch()} onResume={() => { setMessage(null); setView('map'); }} />
       )}
 
