@@ -13,7 +13,7 @@ import { getTrainerSprite } from '@/lib/trainer-sprites';
 import { canFight, faintedTeamMessage, fieldHealCost, healTeamInField } from '@/lib/pokemon-center';
 import {
   availableMaps, canChooseMap, canSpawn, chanceOfStars, clampLevels, completedGenerations, defaultSettings, hordeCharm, hordeCharmPrice,
-  completedDexes, extraRollsOf, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, levelCap, minWildLevel, pendingSpawns, searchMap, settingsOf, shadowChance, shinyChance, shinyOdds, spawnNext, unlockedRegions, wildBadges,
+  completedDexes, extraRollsOf, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, minWildLevel, pendingSpawns, searchMap, settingsOf, standingOf, shadowChance, shinyChance, shinyOdds, spawnNext, unlockedRegions, wildBadges,
   wildPopulation, type HordeOdds, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
 } from '@/lib/wild';
 import { exploreActionFor, getExploreKeys, useExploreKeys } from '@/lib/controls';
@@ -388,8 +388,10 @@ function LevelField({ label, value, min, max, onChange }: {
 }
 
 /** A tela de configuração: região, faixa de nível e mapa, antes de procurar selvagens (como no jogo antigo). */
-function WildSetup({ badges, population, horde, shiny, shadow, teamLevel, settings, onChange, board, onSearch, onResume, message }: {
+function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, settings, onChange, board, onSearch, onResume, message }: {
   badges: number;
+  /** Nível máximo liberado (insígnias, Elite dos 4 e campeão) */
+  cap: number;
   horde: HordeOdds | null;
   /** Shiny Charm: se está na mochila e a chance melhorada da região escolhida (nula se a Pokédex dela não está completa) */
   shiny: { charm: boolean; boosted: number | null };
@@ -406,7 +408,6 @@ function WildSetup({ badges, population, horde, shiny, shadow, teamLevel, settin
 }) {
   const explore = useExploreKeys();
   const unlocked = unlockedRegions();
-  const cap = levelCap(badges);
   const maps = availableMaps(settings.region, badges);
   const mayChoose = canChooseMap();
   const regionUnlocked = unlocked.includes(settings.region);
@@ -414,8 +415,8 @@ function WildSetup({ badges, population, horde, shiny, shadow, teamLevel, settin
 
   function setLevels(minLevel: number, maxLevel: number, edited: 'min' | 'max') {
     const [lo, hi] = edited === 'min'
-      ? clampLevels(minLevel, Math.max(minLevel, maxLevel), badges)
-      : clampLevels(Math.min(minLevel, maxLevel), maxLevel, badges);
+      ? clampLevels(minLevel, Math.max(minLevel, maxLevel), cap)
+      : clampLevels(Math.min(minLevel, maxLevel), maxLevel, cap);
     onChange({ ...settings, minLevel: lo, maxLevel: hi });
   }
 
@@ -460,7 +461,7 @@ function WildSetup({ badges, population, horde, shiny, shadow, teamLevel, settin
               <ul className="wild-facts">
                 {teamLevel === undefined ? <>
                   <li>Insígnias: <b>{Math.min(badges, 8)}/8</b></li>
-                  <li>Nível máximo liberado: <b>{cap}</b> <small>(sobe a cada insígnia)</small></li>
+                  <li>Nível máximo liberado: <b>{cap}</b> <small>(sobe a cada insígnia, membro da Elite dos 4 e com o campeão)</small></li>
                   <li>Pokémon por mapa: <b>{population.total}</b>, até <b>{population.capacity}</b> ao mesmo tempo</li>
                 </> : <li>Encontros contínuos, até <b>{population.capacity}</b> Pokémon ao mesmo tempo</li>}
                 <li>Mapas com Pokémon nesta região: <b>{maps.length}</b> de {wildMaps.length}</li>
@@ -551,9 +552,10 @@ export default function WildScreen({ save, game, change }: Props) {
   const population = wildPopulation(progress);
   const postGame = population.continuous;
   const teamLevel = postGame ? averageLevel(game.collection.team) : undefined;
-  const badges = wildBadges(progress);
+  const standing = standingOf(progress);
+  const { badges, cap } = standing;
   const [view, setView] = useState<'config' | 'map'>(wild ? 'map' : 'config');
-  const [settings, setSettings] = useState<WildSettings>(() => wild ? settingsOf(wild, badges) : defaultSettings(badges));
+  const [settings, setSettings] = useState<WildSettings>(() => wild ? settingsOf(wild, cap) : defaultSettings(cap));
   const [battleId, setBattleId] = useState<string | null>(null);
   const [teamOpen, setTeamOpen] = useState(false);
   /** Selvagem da captura direta em andamento (guardado inteiro: ele sai do mapa assim que a bola é lançada). */
@@ -586,10 +588,10 @@ export default function WildScreen({ save, game, change }: Props) {
   // A faixa de níveis nunca passa do limite liberado (que pode mudar com as insígnias).
   useEffect(() => {
     setSettings((current) => {
-      const [minLevel, maxLevel] = clampLevels(current.minLevel, current.maxLevel, badges);
+      const [minLevel, maxLevel] = clampLevels(current.minLevel, current.maxLevel, cap);
       return minLevel === current.minLevel && maxLevel === current.maxLevel ? current : { ...current, minLevel, maxLevel };
     });
-  }, [badges]);
+  }, [cap]);
 
   // Avisa quando um Pokémon especial aparece (ou já estava no mapa ao voltar para ele).
   useEffect(() => {
@@ -619,7 +621,7 @@ export default function WildScreen({ save, game, change }: Props) {
     setConfirmSearch(false);
     let error: string | null = null;
     const failure = change((state) => {
-      const board = searchMap(settings, wildBadges(state.progress), wildPopulation(state.progress));
+      const board = searchMap(settings, standingOf(state.progress), wildPopulation(state.progress));
       if (typeof board === 'string') {
         error = board;
         return board;
@@ -636,12 +638,12 @@ export default function WildScreen({ save, game, change }: Props) {
 
   /** "Procurar outro mapa" (no mapa): repete a configuração do mapa atual. */
   function searchAgain() {
-    if (wild) setSettings(settingsOf(wild, badges));
+    if (wild) setSettings(settingsOf(wild, cap));
     startSearch();
   }
 
   function openConfig() {
-    if (wild) setSettings(settingsOf(wild, badges));
+    if (wild) setSettings(settingsOf(wild, cap));
     setMessage(null);
     setView('config');
   }
@@ -652,7 +654,7 @@ export default function WildScreen({ save, game, change }: Props) {
       const currentPopulation = wildPopulation(state.progress);
       const level = currentPopulation.continuous ? averageLevel(state.collection.team) : undefined;
       const horde = hordeOdds(completedGenerations(state.progress), (state.progress.bag[hordeCharm] ?? 0) > 0);
-      const board = state.wild && spawnNext(state.wild, wildBadges(state.progress), currentPopulation, level, Math.random, horde, extraRollsOf(state.progress));
+      const board = state.wild && spawnNext(state.wild, standingOf(state.progress), currentPopulation, level, Math.random, horde, extraRollsOf(state.progress));
       return board ? { ...state, wild: board } : 'Nada a fazer.';
     });
   }
@@ -840,7 +842,7 @@ export default function WildScreen({ save, game, change }: Props) {
           )}
         </>
       ) : (
-        <WildSetup badges={badges} population={population} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
+        <WildSetup badges={badges} cap={cap} population={population} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
           shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, boosted: shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, completedDexes(progress).includes(settings.region), shinyRollsOf(progress)).boosted }}
           shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, boosted: shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, completedDexes(progress).includes(settings.region), shadowRollsOf(progress)).boosted }} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
           onSearch={() => startSearch()} onResume={() => { setMessage(null); setView('map'); }} />

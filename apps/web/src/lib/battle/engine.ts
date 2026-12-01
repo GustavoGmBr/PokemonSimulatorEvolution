@@ -645,7 +645,7 @@ export function awardExp(run: { state: BattleState; ctx: BattleContext; events: 
   const hardMax = expForLevel(species.growthRate, MAX_LEVEL);
   const maxExp = c.levelCap !== undefined && c.levelCap < MAX_LEVEL ? Math.min(hardMax, expForLevel(species.growthRate, c.levelCap + 1) - 1) : hardMax;
   if (c.exp >= maxExp) {
-    if (c.levelCap !== undefined && c.level >= c.levelCap) run.events.push({ k: 'text', text: `${c.name} está no nível máximo liberado (${c.levelCap}). Vença mais ginásios para liberar mais níveis.` });
+    if (c.levelCap !== undefined && c.level >= c.levelCap) run.events.push({ k: 'text', text: `${c.name} está no nível máximo liberado (${c.levelCap}). Vença mais ginásios, a Elite dos 4 ou o campeão para liberar mais níveis.` });
     return;
   }
   const gained = Math.min(amount, maxExp - c.exp);

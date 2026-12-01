@@ -148,28 +148,46 @@ export function wildBadges(progress: { badges: number; cycle?: number }) {
   return (progress.cycle ?? 0) > 0 ? postGameBadges : progress.badges;
 }
 
+const kantoCircuit = challenges.regions.flatMap(({ circuits }) => circuits).find(({ id }) => id === 'kanto')!;
+
 /** Nível máximo liberado: 10 antes do primeiro ginásio e sobe a cada insígnia; depois de zerar o jogo, não há limite (100). */
 export function levelCap(badges: number) {
   if (badges >= postGameBadges) return MAX_WILD_LEVEL;
   return badges <= 0 ? baseLevelCap : gymLevelCaps[Math.min(gymLevelCaps.length, badges) - 1]!;
 }
 
+/**
+ * Nível máximo liberado de um save: as insígnias liberam até o nível do último líder; depois, cada membro da Elite dos 4 de
+ * Kanto vencido libera o nível dele (65, 70, 80, 90) e o campeão libera o máximo. No Novo Jogo+ não há limite.
+ */
+export function levelCapOf(progress: { badges: number; cycle?: number; challenges?: { defeated: readonly string[] } }) {
+  const base = levelCap(wildBadges(progress));
+  const defeated = progress.challenges?.defeated ?? [];
+  if (base >= MAX_WILD_LEVEL || defeated.includes(kantoCircuit.champion.slug)) return MAX_WILD_LEVEL;
+  // A Elite é enfrentada em ordem, então vale o último membro vencido.
+  const reached = kantoCircuit.elite.filter((member) => defeated.includes(member.slug)).map((member) => member.level);
+  return Math.min(MAX_WILD_LEVEL, Math.max(base, ...reached));
+}
+
+/** Onde o jogador está na campanha: as insígnias liberam espécies e mapas; o teto de nível também sobe com a Elite e o campeão. */
+export type Standing = { badges: number; cap: number };
+export const standingOf = (progress: Parameters<typeof levelCapOf>[0]): Standing => ({ badges: wildBadges(progress), cap: levelCapOf(progress) });
+
 /** Deixa a faixa de níveis dentro do limite liberado, com o mínimo nunca acima do máximo. */
-export function clampLevels(minLevel: number, maxLevel: number, badges: number): [number, number] {
-  const cap = levelCap(badges);
+export function clampLevels(minLevel: number, maxLevel: number, cap: number): [number, number] {
   const clamp = (value: number) => Math.min(cap, Math.max(minWildLevel, Math.round(Number.isFinite(value) ? value : minWildLevel)));
   const max = clamp(maxLevel);
   return [Math.min(clamp(minLevel), max), max];
 }
 
 /** Configuração inicial: do nível 2 ao máximo liberado, mapa sorteado. */
-export function defaultSettings(badges: number, region = 1): WildSettings {
-  const [minLevel, maxLevel] = clampLevels(defaultMinLevel, levelCap(badges), badges);
+export function defaultSettings(cap: number, region = 1): WildSettings {
+  const [minLevel, maxLevel] = clampLevels(defaultMinLevel, cap, cap);
   return { region, minLevel, maxLevel, map: null };
 }
 
-export function settingsOf(board: WildBoard, badges: number): WildSettings {
-  const [minLevel, maxLevel] = clampLevels(board.minLevel, board.maxLevel, badges);
+export function settingsOf(board: WildBoard, cap: number): WildSettings {
+  const [minLevel, maxLevel] = clampLevels(board.minLevel, board.maxLevel, cap);
   return { region: board.region, minLevel, maxLevel, map: canChooseMap() ? board.chosenMap : null };
 }
 
@@ -216,7 +234,7 @@ function pick<T>(items: readonly T[], random: Random): T {
   return items[Math.floor(random() * items.length)]!;
 }
 
-function sorteio(board: WildBoard, badges: number, random: Random, teamLevel?: number, horde: HordeOdds | null = null, extra: ExtraRolls = noExtraRolls): WildEncounter | null {
+function sorteio(board: WildBoard, { badges, cap }: Standing, random: Random, teamLevel?: number, horde: HordeOdds | null = null, extra: ExtraRolls = noExtraRolls): WildEncounter | null {
   const { map, region, encounters: alive } = board;
   const pool = eligibleSpecies(map, region, badges);
   if (!pool.length) return null;
@@ -224,7 +242,7 @@ function sorteio(board: WildBoard, badges: number, random: Random, teamLevel?: n
   // Prefere uma espécie que ainda não esteja solta no mapa.
   const fresh = pool.filter((species) => !alive.some((encounter) => encounter.species === species.id));
   const species = pick(fresh.length ? fresh : pool, random);
-  const [low, high] = clampLevels(board.minLevel, board.maxLevel, badges);
+  const [low, high] = clampLevels(board.minLevel, board.maxLevel, cap);
   const levelOf = () => teamLevel ?? low + Math.floor(random() * (high - low + 1));
   if (horde && random() < horde.chance) {
     return hordeEncounter(createUid(), species.id, rollMembers(Array.from({ length: hordeSize(horde, random) }, levelOf), random, extra.shiny(species.id), extra.shadow(species.id)));
@@ -243,7 +261,7 @@ export function availableMaps(region: number, badges: number): WildMapId[] {
 }
 
 /** Procura um mapa novo conforme a configuração. Sem mapa escolhido, sorteia entre os possíveis; os Pokémon aparecem aos poucos. */
-export function searchMap(settings: WildSettings, badges: number, population: WildPopulation, random: Random = Math.random): WildBoard | string {
+export function searchMap(settings: WildSettings, { badges, cap }: Standing, population: WildPopulation, random: Random = Math.random): WildBoard | string {
   const { region } = settings;
   if (!unlockedRegions().includes(region)) return 'Esta região ainda está bloqueada.';
   const maps = availableMaps(region, badges);
@@ -258,7 +276,7 @@ export function searchMap(settings: WildSettings, badges: number, population: Wi
     map = pick(maps, random);
   }
 
-  const [minLevel, maxLevel] = clampLevels(settings.minLevel, settings.maxLevel, badges);
+  const [minLevel, maxLevel] = clampLevels(settings.minLevel, settings.maxLevel, cap);
   return {
     id: createUid(), region, map, minLevel, maxLevel, chosenMap: settings.map,
     total: population.total, pending: population.continuous ? 0 : population.total, encounters: [],
@@ -274,9 +292,9 @@ export function canSpawn(board: WildBoard, population: WildPopulation) {
 }
 
 /** No Novo Jogo+, a média da equipe define o nível e cada vaga pode ser reposta indefinidamente. */
-export function spawnNext(board: WildBoard, badges: number, population: WildPopulation, teamLevel?: number, random: Random = Math.random, horde: HordeOdds | null = null, extra: ExtraRolls = noExtraRolls): WildBoard | null {
+export function spawnNext(board: WildBoard, standing: Standing, population: WildPopulation, teamLevel?: number, random: Random = Math.random, horde: HordeOdds | null = null, extra: ExtraRolls = noExtraRolls): WildBoard | null {
   if (!canSpawn(board, population)) return null;
-  const encounter = sorteio(board, badges, random, teamLevel, horde, extra);
+  const encounter = sorteio(board, standing, random, teamLevel, horde, extra);
   if (!encounter) return null;
   return {
     ...board, total: Math.max(board.total, population.total),

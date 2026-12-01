@@ -1,3 +1,7 @@
+## Pokémon Simulator Evolution 1.7.1
+
+- **Nível máximo liberado agora acompanha a Elite dos 4 e o campeão:** antes o teto parava em 58 com as 8 insígnias e só subia ao zerar o jogo, enquanto a Elite tem Pokémon de nível 65 a 90. Agora cada membro vencido libera o nível dele: **65** (Lorelei), **70** (Bruno), **80** (Agatha) e **90** (Lance), e vencer o campeão libera o **100**. Vale para o XP das batalhas, o Rare Candy e os doces, e para a faixa de nível dos Selvagens, e a configuração mostra o novo limite.
+
 ## Pokémon Simulator Evolution 1.7.0
 
 - **Pokémon Shadow:** uma nova raridade. Todo selvagem (e cada membro de uma horda) tem **1 chance em 12.288** de nascer Shadow, sempre com **IVs perfeitos (100%, 4★)**. O Shadow ganha uma **aura roxa pulsante** em volta do sprite em todo o jogo (mapa, batalha, equipe, PC, mercado e captura direta), a marca ◆ nos nomes, um aviso no mapa e o filtro **Shadows** no PC. Ele pode ser também brilhante, e a captura funciona como a de qualquer Pokémon.

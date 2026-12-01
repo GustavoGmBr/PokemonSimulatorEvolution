@@ -28,7 +28,7 @@ import '@/styles/battle.css';
 import { duckRadio } from '@/lib/radio';
 import { playEffect } from '@/lib/sfx';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { levelCap, wildBadges } from '@/lib/wild';
+import { levelCapOf } from '@/lib/wild';
 import { ivStars } from '@/lib/ivs';
 import { catchBonusOf, luckyEggOf } from '@/lib/charms';
 import { canFight, faintedTeamMessage } from '@/lib/pokemon-center';
@@ -131,7 +131,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
   /** Chamado ao fechar a tela de resultado, com a função que grava o resultado no save. */
   onFinish: (settle: (state: GameState) => GameState) => void;
 }) {
-  const playerCap = levelCap(wildBadges(game.progress));
+  const playerCap = levelCapOf(game.progress);
   const initial = useMemo(() => encounter?.horde ? startHordeBattle(game.collection.team, encounter, game.collection.companion, playerCap) : opponent ? startOpponentBattle(game.collection.team, opponent.team, {
     name: opponent.name, title: opponent.title, skill: opponent.skill, lastSwitch: -3,
     bag: opponent.skill > 1 ? [{ item: 'super-potion', name: 'Super Poção', heal: 50, cures: false, qty: 1 }] : [],

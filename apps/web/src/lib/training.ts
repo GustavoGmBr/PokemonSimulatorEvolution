@@ -6,7 +6,7 @@ import { maxIv, statKeys } from './ivs';
 import { boxPokemon, getAt, locate, updatePokemon, type OwnedPokemon } from './pokemon-collection';
 import { expForLevel, levelForExp } from './battle/experience';
 import { isUsableMove, levelUpMoves } from './battle/pokemon';
-import { levelCap, wildBadges } from './wild';
+import { levelCapOf } from './wild';
 import { recordEvolution } from './missions';
 import { getShopItem } from '@pokesim-evolution/data/shop-items';
 
@@ -70,7 +70,7 @@ function train(game: GameState, pokemon: OwnedPokemon, item: string): OwnedPokem
   if (stat) return pokemon.ivs[stat] >= maxIv ? 'Este IV já está no máximo.' : { ...pokemon, ivs: { ...pokemon.ivs, [stat]: pokemon.ivs[stat] + 1 } };
   const species = getBattleSpecies(pokemon.species);
   if (!species || (item !== 'rare-candy' && !Object.hasOwn(candies, item))) return 'Este item não pode ser usado fora de batalha.';
-  const cap = levelCap(wildBadges(game.progress));
+  const cap = levelCapOf(game.progress);
   if (pokemon.level >= cap) return 'Este Pokémon atingiu o nível máximo liberado.';
   const exp = Math.min(expForLevel(species.growthRate, cap), item === 'rare-candy'
     ? expForLevel(species.growthRate, pokemon.level + 1)
