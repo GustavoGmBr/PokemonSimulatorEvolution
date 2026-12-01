@@ -1,3 +1,11 @@
+## Pokémon Simulator Evolution 1.7.2
+
+- **Quantidade de Pokémon no mapa cresce por etapas:** antes só aumentava ao vencer o campeão de uma região. Agora cada região vale três etapas: **todos os ginásios**, depois **toda a Elite dos 4** e depois o **campeão**. O número de Pokémon soltos ao mesmo tempo vai de 4 a 15 (e o total por mapa, de 8 a 30) conforme você completa essas etapas, e a configuração dos Selvagens explica a regra. Com as regiões completas os valores são os mesmos de antes, e no Novo Jogo+ continua em 15.
+
+- **Bônus de XP pelas estrelas de IV:** ao derrotar um Pokémon selvagem, o XP ganha **+10% por estrela de IV** dele (1★ +10%, 2★ +20%, 3★ +30%, 4★ +40%). Os Shadows, que são sempre 4★, rendem +40%. Vale para cada membro de uma horda e soma com o Lucky Egg. Contra treinadores continua o bônus fixo de +50%.
+
+- **Preços do cassino acompanham as fichas das missões:** as fichas das missões crescem com o seu progresso (insígnias e gerações concluídas), então o preço de cada prêmio da loja do cassino agora cresce na mesma proporção: ×(1 + 0,25 por ponto de progresso). No início os preços são os de antes (Master Ball 10.000 fichas); com as 8 insígnias de Kanto passam a ×3 (Master Ball 30.000, Pedra Brilhante 105.000, Doce Raro 1.500). A loja avisa que os preços sobem com o progresso.
+
 ## Pokémon Simulator Evolution 1.7.1
 
 - **Nível máximo liberado agora acompanha a Elite dos 4 e o campeão:** antes o teto parava em 58 com as 8 insígnias e só subia ao zerar o jogo, enquanto a Elite tem Pokémon de nível 65 a 90. Agora cada membro vencido libera o nível dele: **65** (Lorelei), **70** (Bruno), **80** (Agatha) e **90** (Lance), e vencer o campeão libera o **100**. Vale para o XP das batalhas, o Rare Candy e os doces, e para a faixa de nível dos Selvagens, e a configuração mostra o novo limite.

@@ -21,10 +21,26 @@ export function completedGenerations(progress: CompletionProgress) {
     circuits.every(({ champion }) => progress.challenges.defeated.includes(champion.slug))).length;
 }
 
+/**
+ * Etapas vencidas da campanha, três por região: todos os ginásios, depois toda a Elite dos 4 e depois o campeão.
+ * No Novo Jogo+ (jogo zerado) todas valem.
+ */
+export function populationSteps(progress: CompletionProgress) {
+  const total = challenges.regions.length * 3;
+  if (progress.cycle > 0) return { done: total, total };
+  const defeated = (entries: readonly { slug: string }[]) => entries.every(({ slug }) => progress.challenges.defeated.includes(slug));
+  const done = challenges.regions.reduce((sum, { circuits }) => {
+    const gyms = circuits.flatMap((circuit) => circuit.gyms), elite = circuits.flatMap((circuit) => circuit.elite);
+    return sum + (defeated(gyms) ? (defeated(elite) ? (defeated(circuits.map((circuit) => circuit.champion)) ? 3 : 2) : 1) : 0);
+  }, 0);
+  return { done, total };
+}
+
+/** Quantos Pokémon cabem no mapa: de 4 a 15 conforme as etapas da campanha (ginásios, Elite e campeão de cada região). */
 export function wildPopulation(progress: CompletionProgress) {
   const continuous = progress.cycle > 0;
-  const completed = completedGenerations(progress);
-  const capacity = initialCapacity + Math.round((maximumCapacity - initialCapacity) * completed / challenges.regions.length);
+  const { done, total } = populationSteps(progress);
+  const capacity = initialCapacity + Math.round((maximumCapacity - initialCapacity) * done / total);
   return { continuous, capacity, total: capacity * 2 };
 }
 

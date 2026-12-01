@@ -462,7 +462,7 @@ function WildSetup({ badges, cap, population, horde, shiny, shadow, teamLevel, s
                 {teamLevel === undefined ? <>
                   <li>Insígnias: <b>{Math.min(badges, 8)}/8</b></li>
                   <li>Nível máximo liberado: <b>{cap}</b> <small>(sobe a cada insígnia, membro da Elite dos 4 e com o campeão)</small></li>
-                  <li>Pokémon por mapa: <b>{population.total}</b>, até <b>{population.capacity}</b> ao mesmo tempo</li>
+                  <li>Pokémon por mapa: <b>{population.total}</b>, até <b>{population.capacity}</b> ao mesmo tempo <small>(sobe ao vencer todos os ginásios, a Elite dos 4 e o campeão de cada região)</small></li>
                 </> : <li>Encontros contínuos, até <b>{population.capacity}</b> Pokémon ao mesmo tempo</li>}
                 <li>Mapas com Pokémon nesta região: <b>{maps.length}</b> de {wildMaps.length}</li>
                 <li>Brilhante: <b>{oneIn(shinyChance)}</b>{shiny.charm && <>

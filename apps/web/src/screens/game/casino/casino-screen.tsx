@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemIcon } from '@/components/item-icon';
 import { Button } from '@/components/ui/button';
 import * as rules from '@/lib/battle/casino-rules';
-import { buyCasinoPrize, casinoAction, casinoPrizes, stakeCandidates, startCasino, type CasinoOutcome, type Result } from '@/lib/casino';
+import { buyCasinoPrize, casinoAction, casinoPrizeList, stakeCandidates, startCasino, type CasinoOutcome, type Result } from '@/lib/casino';
 import type { ChangeGame, GameState } from '@/lib/game-state';
 import { pokemonValue } from '@/lib/market';
 import { itemName } from '@/lib/training';
@@ -239,8 +239,9 @@ export default function CasinoScreen({ game, change }: Props) {
 
       <section className="cz-panel" aria-label="Loja de prêmios">
         <h3 className="cz-panel-title">Loja de prêmios</h3>
+        <p className="cz-note">Os preços sobem com o seu progresso (insígnias e gerações), junto com as fichas das missões.</p>
         <ul className="cz-prizes">
-          {casinoPrizes.map(([item, price]) => {
+          {casinoPrizeList(game).map(([item, price]) => {
             const owned = game.progress.bag[item] ?? 0;
             const disabled = busy || shown < price || owned >= 99;
             return (

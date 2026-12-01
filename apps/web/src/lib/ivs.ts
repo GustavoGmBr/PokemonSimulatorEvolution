@@ -41,6 +41,9 @@ export function ivStars(ivs: Ivs): IvStars {
   return starThresholds.reduce<number>((stars, minimum) => (total >= minimum ? stars + 1 : stars), 0) as IvStars;
 }
 
+/** Bônus de XP de um selvagem derrotado conforme as estrelas de IV dele: +10% por estrela (4★ = +40%). */
+export const starExpMultiplier = (stars: number) => 1 + 0.1 * Math.min(4, Math.max(0, Math.floor(stars)));
+
 export function ivQuality(ivs: Ivs) {
   const total = ivTotal(ivs);
   const stars = ivStars(ivs);

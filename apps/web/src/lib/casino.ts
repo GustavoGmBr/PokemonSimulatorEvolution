@@ -3,6 +3,8 @@ import { pokemonValue } from './market';
 import { boxPokemon, getAt, locate, removePokemon } from './pokemon-collection';
 import { rngFrom } from './battle/rng';
 import * as rules from './battle/casino-rules';
+import { casinoPrice } from './mission-goals';
+import { completedGenerations, wildBadges } from './wild';
 
 type Stake = { chips: number; uid?: string; value?: number };
 export type CasinoRound = { stake: Stake } & (
@@ -162,9 +164,15 @@ export function casinoAction(game: GameState, action: 'take' | 'play' | 'double'
   return { state: { ...game, progress: { ...game.progress, casinoRound: round } }, message: 'Rodada em andamento.' };
 }
 
+/** Os prêmios com o preço atual em fichas: o preço-base cresce com o progresso (insígnias + gerações), como as fichas das missões. */
+export function casinoPrizeList(game: GameState): [string, number][] {
+  const progress = wildBadges(game.progress) + completedGenerations(game.progress);
+  return casinoPrizes.map(([item, base]) => [item, casinoPrice(base, progress)]);
+}
+
 /** Compra um prêmio na loja do cassino (uma unidade). */
 export function buyCasinoPrize(game: GameState, item: string): GameState | string {
-  const price = casinoPrizes.find(([name]) => name === item)?.[1];
+  const price = casinoPrizeList(game).find(([name]) => name === item)?.[1];
   if (price === undefined) return 'Prêmio indisponível.';
   const owned = game.progress.bag[item] ?? 0;
   if (game.progress.casinoChips < price || owned >= 99) return 'Saldo insuficiente ou mochila cheia.';

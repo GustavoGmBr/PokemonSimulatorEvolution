@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  casinoPrice,
   achievementReward, achievements, applyEvent, applyLifetime, describeGoal, emptyLifetime, generateBoard, matches, readMissionState,
   rewardGrowth, tierEnd, tierPeriod, type Board, type Names, type PoolEntry,
 } from './mission-goals.ts';
@@ -213,4 +214,11 @@ test('o corte de 60% vale para metas e bônus, e quadros antigos são convertido
   assert.equal(read.goals[0]!.reward.chips, 240);
   assert.equal(read.bonus.money, 10000);
   assert.deepEqual(readMissionState({ daily: JSON.parse(JSON.stringify(fresh)), lifetime: {} })!.daily, fresh);
+});
+
+test('o preço dos prêmios do cassino acompanha o crescimento das fichas das missões', () => {
+  assert.equal(casinoPrice(10000, 0), 10000);
+  assert.equal(casinoPrice(10000, 8), 30000);
+  assert.equal(casinoPrice(500, 4), 1000);
+  assert.equal(casinoPrice(100, 17), 525);
 });

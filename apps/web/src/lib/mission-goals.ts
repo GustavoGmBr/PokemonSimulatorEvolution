@@ -127,6 +127,8 @@ const candyFor = (progress: number) => progress < 3 ? 'exp-candy-p' : progress <
 const ballFor = (progress: number) => progress >= 5 ? 'ultra-ball' : 'great-ball';
 /** Quanto os prêmios em dinheiro e fichas crescem com o progresso (insígnias + gerações). */
 export const rewardGrowth = (progress: number) => 1 + progress * 0.25;
+/** Preço de um prêmio da loja do cassino: acompanha o ganho de fichas das missões, que cresce com o progresso (mesma curva dos prêmios). */
+export const casinoPrice = (base: number, progress: number) => Math.round(base * rewardGrowth(progress));
 /** Dinheiro e fichas das missões periódicas valem 40% do valor base (corte de 60%). */
 export const payoutShare = 0.4;
 const scale = (value: number, progress: number) => Math.round(value * rewardGrowth(progress) * payoutShare);

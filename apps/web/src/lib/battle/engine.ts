@@ -5,6 +5,7 @@ import { expForLevel, levelForExp, levelProgress, MAX_LEVEL } from './experience
 import { stageMultiplier } from './stats';
 import { isUsableMove, statsOf, type BattleInstance } from './pokemon';
 import { formOf } from '../training';
+import { ivStars, starExpMultiplier } from '../ivs';
 import { AREA_DAMAGE, isAreaMove } from './area';
 
 /**
@@ -683,7 +684,9 @@ export function awardFoeExp(run: { state: BattleState; ctx: BattleContext; event
   const index = run.state.player.active;
   if (!alive(run.state.player.team[index])) return;
   if (run.state.player.team[index]?.capped) return;
-  const amount = expForDefeating(run.ctx.species(foe.speciesId), foe.level, (run.ctx.expMultiplier ?? 1) * (run.state.kind === 'trainer' ? 1.5 : 1));
+  // Treinador rende +50%; selvagem rende mais quanto melhores os IVs dele (estrelas).
+  const bonus = run.state.kind === 'trainer' ? 1.5 : starExpMultiplier(ivStars(foe.ivs));
+  const amount = expForDefeating(run.ctx.species(foe.speciesId), foe.level, (run.ctx.expMultiplier ?? 1) * bonus);
   awardExp(run, index, amount);
 }
 
