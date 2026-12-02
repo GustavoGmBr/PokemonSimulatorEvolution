@@ -1,4 +1,5 @@
 import data from '@pokesim-evolution/data/training';
+import formSprites from './form-sprites.json';
 import { getPokemon, typeLabels } from '@pokesim-evolution/data/pokedex';
 import { battleMoves, getBattleItem, getBattleSpecies, type BattleSpecies } from '@pokesim-evolution/data/battle-data';
 import type { GameState, GameUpdate } from './game-state';
@@ -20,7 +21,8 @@ const extraNames: Record<string, string> = { 'rare-candy': 'Doce Raro', 'exp-can
   'exp-candy-g': 'Doce EXP G', 'exp-candy-gg': 'Doce EXP GG', 'shiny-stone': 'Pedra Brilhante' };
 export const itemName = (id: string) => getShopItem(id)?.displayName ?? getBattleItem(id)?.displayName ?? extraNames[id] ?? id.replaceAll('-', ' ');
 export const formOf = (pokemon: Pick<OwnedPokemon, 'species' | 'form'>) => catalog.forms[pokemon.species]?.find(({ name }) => name === pokemon.form);
-export const localFormSprite = (form: string) => ({ 'necrozma-dusk': 'NECROZMA_1', 'necrozma-dawn': 'NECROZMA_2' })[form];
+/** Folha de overworld da forma (recursos/Pokemons e Shinys). Boa parte é provisória, feita da arte estática; o arquivo final entra com o mesmo nome. */
+export const localFormSprite = (form: string): string | undefined => (formSprites as Record<string, string>)[form];
 export function remoteFormSprite(id: number, shiny: boolean) {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${shiny ? 'shiny/' : ''}${id}.png`;
 }

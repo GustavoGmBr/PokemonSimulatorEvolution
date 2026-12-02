@@ -1,3 +1,11 @@
+## Pokémon Simulator Evolution 1.7.4
+
+- **Correção: vencer o campeão agora libera a escolha do mapa nos Selvagens:** a escolha do mapa estava travada para sempre, mesmo depois de vencer o campeão de Kanto, porque a regra ainda esperava uma conquista que não existia. Agora, ao vencer o campeão de uma região, você pode escolher o mapa dela em vez de sorteá-lo. O mapa misto libera com as 9 regiões completas, e no Novo Jogo+ vale para todas. Uma região sem o campeão vencido continua com o mapa sorteado.
+
+- **Formas com sprite próprio no jogo:** as Megas, as formas G-Max, Kyogre e Groudon Primais e Necrozma Ultra agora usam folhas de sprite locais, como o resto dos Pokémon, em vez da arte estática da internet. Isso vale para a equipe, o PC, a batalha e para o **companheiro que anda atrás de você no mapa dos Selvagens**, que antes aparecia com o sprite da espécie base. Também aparecem as versões brilhantes.
+
+- **Folhas provisórias:** 124 formas ainda não tinham folha de overworld e receberam folhas provisórias (normal e brilhante), geradas a partir da arte estática. Elas servem de quebra-galho: os lados esquerdo e direito usam a arte de frente e a caminhada é só um balanço. Basta trocar o arquivo pelo definitivo, com o mesmo nome, para melhorar. As 12 formas que já tinham folha (dez Megas e Necrozma Dusk e Dawn) passam a usá-la.
+
 ## Pokémon Simulator Evolution 1.7.3
 
 - **Quantidade de Pokémon no mapa agora é por região:** cada região começa com **3–4 Pokémon soltos e 8 no total** no mapa. Ao vencer todos os ginásios dela sobe para **4–6 soltos e 12 no total**; ao vencer toda a Elite dos 4, para **6–8 soltos e 15 no total**; e ao vencer o campeão, para **10 soltos e 20 no total**. O progresso de uma região não aumenta o mapa das outras. Nas faixas (3–4, 4–6, 6–8), cada mapa novo sorteia quantos ficam soltos ao mesmo tempo. A configuração dos Selvagens mostra a regra da região escolhida.

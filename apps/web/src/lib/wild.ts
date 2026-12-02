@@ -197,10 +197,15 @@ export function levelCapOf(progress: { badges: number; cycle?: number; challenge
 }
 
 /** Onde o jogador está na campanha: as insígnias liberam espécies e mapas; o teto de nível também sobe com a Elite e o campeão. */
-export type Standing = { badges: number; cap: number; /** o mapa misto está aberto (todas as regiões completas) */ mixed?: boolean };
+export type Standing = {
+  badges: number; cap: number;
+  /** o mapa misto está aberto (todas as regiões completas) */ mixed?: boolean;
+  /** regiões (0 = mista) em que o jogador já pode escolher o mapa */ mapChoice?: readonly number[];
+};
 export const standingOf = (progress: Parameters<typeof levelCapOf>[0]): Standing => ({
   badges: wildBadges(progress), cap: levelCapOf(progress),
   mixed: progress.challenges ? mixedUnlocked({ cycle: progress.cycle ?? 0, challenges: progress.challenges }) : false,
+  mapChoice: progress.challenges ? mapChoiceRegions({ cycle: progress.cycle ?? 0, challenges: progress.challenges }) : [],
 });
 
 /** Deixa a faixa de níveis dentro do limite liberado, com o mínimo nunca acima do máximo. */
@@ -216,18 +221,19 @@ export function defaultSettings(cap: number, region = 1): WildSettings {
   return { region, minLevel, maxLevel, map: null };
 }
 
-export function settingsOf(board: WildBoard, cap: number): WildSettings {
-  const [minLevel, maxLevel] = clampLevels(board.minLevel, board.maxLevel, cap);
-  return { region: board.region, minLevel, maxLevel, map: canChooseMap() ? board.chosenMap : null };
+export function settingsOf(board: WildBoard, standing: Standing): WildSettings {
+  const [minLevel, maxLevel] = clampLevels(board.minLevel, board.maxLevel, standing.cap);
+  return { region: board.region, minLevel, maxLevel, map: canChooseMap(standing, board.region) ? board.chosenMap : null };
 }
 
-/**
- * Escolher o mapa (em vez de sorteá-lo) só será possível depois de vencer o Campeão da região.
- * Essa conquista ainda não existe no jogo, então por enquanto o mapa é sempre sorteado.
- */
-export function canChooseMap() {
-  return false;
+/** Regiões em que o mapa pode ser escolhido: as que já tiveram o Campeão vencido (todas no Novo Jogo+) e, com todas completas, o mapa misto. */
+export function mapChoiceRegions(progress: CompletionProgress): number[] {
+  const regions = challenges.regions.map((_, index) => index + 1).filter((region) => regionStage(progress, region) === 3);
+  return mixedUnlocked(progress) ? [mixedRegion, ...regions] : regions;
 }
+
+/** Escolher o mapa (em vez de sorteá-lo) só é possível depois de vencer o Campeão da região. */
+export const canChooseMap = (standing: Standing, region: number) => standing.mapChoice?.includes(region) ?? false;
 
 /** Regiões liberadas (por enquanto só Kanto, a geração 1). */
 export function unlockedRegions(): number[] {
@@ -291,15 +297,16 @@ export function availableMaps(region: number, badges: number): WildMapId[] {
 }
 
 /** Procura um mapa novo conforme a configuração. Sem mapa escolhido, sorteia entre os possíveis; os Pokémon aparecem aos poucos. */
-export function searchMap(settings: WildSettings, { badges, cap, mixed }: Standing, population: WildPopulation, random: Random = Math.random): WildBoard | string {
+export function searchMap(settings: WildSettings, standing: Standing, population: WildPopulation, random: Random = Math.random): WildBoard | string {
   const { region } = settings;
+  const { badges, cap, mixed } = standing;
   if (region === mixedRegion ? !mixed : !unlockedRegions().includes(region)) return region === mixedRegion ? 'Complete todas as regiões para abrir o mapa misto.' : 'Esta região ainda está bloqueada.';
   const maps = availableMaps(region, badges);
   if (!maps.length) return 'Nenhum Pokémon aparece nesta região ainda.';
 
   let map: WildMapId;
   if (settings.map) {
-    if (!canChooseMap()) return 'Escolher o mapa só será possível depois de vencer o Campeão da região.';
+    if (!canChooseMap(standing, region)) return 'Escolher o mapa só será possível depois de vencer o Campeão da região.';
     if (!maps.includes(settings.map)) return 'Nenhum Pokémon aparece neste mapa ainda.';
     map = settings.map;
   } else {
