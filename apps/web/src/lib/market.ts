@@ -23,10 +23,17 @@ export type MarketStock = { period: number; entries: MarketEntry[] };
 export const marketPeriod = (now: number) => Math.floor(now / marketRefreshMs);
 export const msUntilRefresh = (now: number) => (marketPeriod(now) + 1) * marketRefreshMs - now;
 
-export const isRegionUnlocked = (species: number) => {
+export const isRegionUnlocked = (species: number, unlocked: readonly number[]) => {
   const region = getWildSpecies(species)?.region;
-  return region !== undefined && unlockedRegions().includes(region);
+  return region !== undefined && unlocked.includes(region);
 };
+
+/** O preço depende de a região do Pokémon estar liberada, então ofertas antigas são reajustadas quando uma região abre. */
+export const repriceEntries = (entries: readonly MarketEntry[], unlocked: readonly number[]): MarketEntry[] =>
+  entries.map((entry) => {
+    const price = marketPrice(isRegionUnlocked(entry.species, unlocked), entry.shiny, ivStars(entry.ivs), entry.shadow);
+    return price === entry.price ? entry : { ...entry, price };
+  });
 
 /** Preço de um Pokémon do mercado: ₽ 10.000; ×2 se a região ainda está bloqueada; ×5 shiny; ×8 Shadow; ×1,5 com 3★ e ×2 com 4★. */
 export function marketPrice(regionUnlocked: boolean, shiny: boolean, stars: number, shadow = false) {
@@ -53,7 +60,7 @@ export function pokemonValue(pokemon: OwnedPokemon) {
   });
 }
 
-function rollEntries(count: number, taken: ReadonlySet<number>, random: Random): MarketEntry[] {
+function rollEntries(count: number, taken: ReadonlySet<number>, random: Random, unlocked: readonly number[]): MarketEntry[] {
   // Lendários e míticos ficam de fora: no jogo antigo só entravam depois da Elite dos 4, que ainda não existe aqui.
   const pool = wildSpecies.filter((species) => !species.special && !taken.has(species.id));
   const entries: MarketEntry[] = [];
@@ -65,7 +72,7 @@ function rollEntries(count: number, taken: ReadonlySet<number>, random: Random):
     while (ivStars(ivs) < minMarketStars) ivs = rollIvs(random);
     entries.push({
       id: createUid(), species: species.id, shiny, ...(shadow ? { shadow } : {}), ivs, available: true, favorite: false,
-      price: marketPrice(isRegionUnlocked(species.id), shiny, ivStars(ivs), shadow),
+      price: marketPrice(isRegionUnlocked(species.id, unlocked), shiny, ivStars(ivs), shadow),
     });
   }
   return entries;
@@ -77,10 +84,10 @@ export function needsSync(stock: MarketStock | null, now: number) {
 }
 
 /** Estoque atual: na virada da hora só os fixados (ainda à venda) ficam; faltando Pokémon, completa. */
-export function syncStock(stock: MarketStock | null, now: number, random: Random = Math.random): MarketStock {
+export function syncStock(stock: MarketStock | null, now: number, unlocked: readonly number[], random: Random = Math.random): MarketStock {
   const period = marketPeriod(now);
   const kept = !stock ? [] : stock.period === period ? stock.entries : stock.entries.filter((entry) => entry.favorite && entry.available);
-  const entries = [...kept, ...rollEntries(marketSize - kept.length, new Set(kept.map((entry) => entry.species)), random)];
+  const entries = [...repriceEntries(kept, unlocked), ...rollEntries(marketSize - kept.length, new Set(kept.map((entry) => entry.species)), random, unlocked)];
   return { period, entries };
 }
 
@@ -90,16 +97,16 @@ function withMarket(state: GameState, market: MarketStock): GameState {
 
 /** Garante o estoque da hora ao abrir o mercado (e quando a hora vira). */
 export function openMarket(now: number): GameUpdate {
-  return (state) => (needsSync(state.progress.market, now) ? withMarket(state, syncStock(state.progress.market, now)) : state);
+  return (state) => (needsSync(state.progress.market, now) ? withMarket(state, syncStock(state.progress.market, now, unlockedRegions(state.progress))) : state);
 }
 
 /** Troca o estoque (₽ 3.000); os fixados ficam. */
 export function refreshMarket(now: number): GameUpdate {
   return (state) => {
     if (state.progress.money < marketRefreshPrice) return `São necessários ₽ ${marketRefreshPrice.toLocaleString('pt-BR')} para atualizar o estoque.`;
-    const current = syncStock(state.progress.market, now);
+    const current = syncStock(state.progress.market, now, unlockedRegions(state.progress));
     const kept = current.entries.filter((entry) => entry.favorite && entry.available);
-    const entries = [...kept, ...rollEntries(marketSize - kept.length, new Set(kept.map((entry) => entry.species)), Math.random)];
+    const entries = [...kept, ...rollEntries(marketSize - kept.length, new Set(kept.map((entry) => entry.species)), Math.random, unlockedRegions(state.progress))];
     return { ...state, progress: { ...state.progress, money: state.progress.money - marketRefreshPrice, market: { period: current.period, entries } } };
   };
 }
@@ -107,7 +114,7 @@ export function refreshMarket(now: number): GameUpdate {
 /** Fixa (ou solta) um Pokémon do estoque: ele sobrevive às renovações até ser comprado. */
 export function pinEntry(id: string, favorite: boolean, now: number): GameUpdate {
   return (state) => {
-    const stock = syncStock(state.progress.market, now);
+    const stock = syncStock(state.progress.market, now, unlockedRegions(state.progress));
     const entry = stock.entries.find((item) => item.id === id);
     if (!entry) return 'Este Pokémon não está mais no estoque.';
     if (!entry.available) return 'Um Pokémon comprado não pode ser fixado.';
@@ -118,7 +125,7 @@ export function pinEntry(id: string, favorite: boolean, now: number): GameUpdate
 /** Compra um Pokémon do estoque: ele chega no nível 1, com os IVs mostrados, numa Poké Bola. */
 export function buyEntry(id: string, now: number): GameUpdate {
   return (state) => {
-    const stock = syncStock(state.progress.market, now);
+    const stock = syncStock(state.progress.market, now, unlockedRegions(state.progress));
     const entry = stock.entries.find((item) => item.id === id);
     if (!entry) return 'Este Pokémon não está mais no estoque. Veja as novas ofertas.';
     if (!entry.available) return 'Este Pokémon já foi comprado.';

@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input';
 import type { ChangeGame, GameState } from '@/lib/game-state';
 import { gradeOf, ivStars } from '@/lib/ivs';
 import {
-  buyEntry, isRegionUnlocked, marketRefreshMs, marketRefreshPrice, marketSize, msUntilRefresh, needsSync, openMarket,
+  buyEntry, isRegionUnlocked, repriceEntries, marketRefreshMs, marketRefreshPrice, marketSize, msUntilRefresh, needsSync, openMarket,
   pinEntry, pokemonValue, refreshMarket, sellPokemon, type MarketEntry,
 } from '@/lib/market';
 import type { OwnedPokemon } from '@/lib/pokemon-collection';
+import { unlockedRegions } from '@/lib/wild';
 import { GameSprite, TypeBadge } from './pokedex-media';
 import { PokemonSprite, pokemonName } from './pokemon-ui';
 import { formatMoney } from './trainer-card';
@@ -52,7 +53,8 @@ export default function MarketScreen({ game, change }: Props) {
   const stale = needsSync(market, now);
   useEffect(() => { if (stale) change(openMarket(Date.now())); }, [stale]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const entries = market?.entries ?? [];
+  const unlocked = useMemo(() => unlockedRegions(game.progress), [game.progress]);
+  const entries = useMemo(() => repriceEntries(market?.entries ?? [], unlocked), [market, unlocked]);
   const available = entries.filter((entry) => entry.available).length;
   const owned = useMemo(() => [
     ...game.collection.team.map((pokemon) => ({ pokemon, inTeam: true })),
@@ -71,7 +73,7 @@ export default function MarketScreen({ game, change }: Props) {
       </div>
 
       {tab === 'buy'
-        ? <BuyTab entries={entries} money={money} now={now} loading={stale && entries.length === 0} change={change} setMessage={setMessage} />
+        ? <BuyTab entries={entries} unlocked={unlocked} money={money} now={now} loading={stale && entries.length === 0} change={change} setMessage={setMessage} />
         : <SellTab owned={owned} change={change} setMessage={setMessage} />}
 
       <p role="status" className="game-panel market-message">{message}</p>
@@ -79,8 +81,8 @@ export default function MarketScreen({ game, change }: Props) {
   );
 }
 
-function BuyTab({ entries, money, now, loading, change, setMessage }: {
-  entries: MarketEntry[]; money: number; now: number; loading: boolean; change: ChangeGame; setMessage: (text: string) => void;
+function BuyTab({ entries, unlocked, money, now, loading, change, setMessage }: {
+  entries: MarketEntry[]; unlocked: readonly number[]; money: number; now: number; loading: boolean; change: ChangeGame; setMessage: (text: string) => void;
 }) {
   const [stars, setStars] = useState(0);
   const [shinyOnly, setShinyOnly] = useState(false);
@@ -157,7 +159,7 @@ function BuyTab({ entries, money, now, loading, change, setMessage }: {
           const info = getPokemon(entry.species);
           const name = info?.displayName ?? `Espécie ${entry.species}`;
           const count = ivStars(entry.ivs);
-          const locked = !isRegionUnlocked(entry.species);
+          const locked = !isRegionUnlocked(entry.species, unlocked);
           const missing = entry.price - money;
           return (
             <li key={entry.id} className="market-card" data-grade={gradeOf(entry) ?? undefined} data-sold={!entry.available} data-pinned={entry.favorite}>

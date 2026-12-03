@@ -1,3 +1,7 @@
+## Pokémon Simulator Evolution 1.7.5
+
+- **Correção: a próxima região agora abre ao vencer o campeão:** só Kanto estava liberada e as outras ficavam bloqueadas para sempre. Agora cada região dos Selvagens abre quando você vence o campeão da anterior (Johto depois de Kanto, Hoenn depois de Johto e assim por diante), e a lista mostra qual campeão falta. No Novo Jogo+ todas ficam abertas. As espécies das regiões liberadas passam a aparecer no mapa, nas missões e no mercado, e as ofertas do mercado de uma região recém-aberta deixam de custar o dobro.
+
 ## Pokémon Simulator Evolution 1.7.4
 
 - **Correção: vencer o campeão agora libera a escolha do mapa nos Selvagens:** a escolha do mapa estava travada para sempre, mesmo depois de vencer o campeão de Kanto, porque a regra ainda esperava uma conquista que não existia. Agora, ao vencer o campeão de uma região, você pode escolher o mapa dela em vez de sorteá-lo. O mapa misto libera com as 9 regiões completas, e no Novo Jogo+ vale para todas. Uma região sem o campeão vencido continua com o mapa sorteado.

@@ -14,7 +14,7 @@ import { getTrainerSprite } from '@/lib/trainer-sprites';
 import { canFight, faintedTeamMessage, fieldHealCost, healTeamInField } from '@/lib/pokemon-center';
 import {
   availableMaps, canChooseMap, canSpawn, chanceOfStars, clampLevels, completedGenerations, defaultSettings, hordeCharm, hordeCharmPrice,
-  completedDexes, extraRollsOf, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, minWildLevel, pendingSpawns, searchMap, settingsOf, standingOf, shadowChance, shinyChance, shinyOdds, spawnNext, unlockedRegions, wildBadges,
+  completedDexes, extraRollsOf, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, minWildLevel, pendingSpawns, searchMap, settingsOf, standingOf, shadowChance, shinyChance, shinyOdds, spawnNext, wildBadges,
   boardCapacity, mixedRegion, mixedUnlocked, wildPopulation, type HordeOdds, type Standing, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
 } from '@/lib/wild';
 import { exploreActionFor, getExploreKeys, useExploreKeys } from '@/lib/controls';
@@ -413,8 +413,8 @@ function WildSetup({ badges, cap, standing, populationFor, mixedOpen, horde, shi
   message: string | null;
 }) {
   const explore = useExploreKeys();
-  const unlocked = unlockedRegions();
-  const maps = availableMaps(settings.region, badges);
+  const { unlocked } = standing;
+  const maps = availableMaps(settings.region, badges, unlocked);
   const population = populationFor(settings.region);
   const boardPopulation = board ? populationFor(board.region) : population;
   const mixed = settings.region === mixedRegion;
@@ -456,7 +456,7 @@ function WildSetup({ badges, cap, standing, populationFor, mixedOpen, horde, shi
                   <button key={id} type="button" role="radio" aria-checked={settings.region === id} disabled={!open}
                     className="wild-choice" onClick={() => onChange({ ...settings, region: id, map: null })}>
                     <strong>{name}</strong>
-                    <span>{open ? `Geração ${id}` : <><Lock aria-hidden="true" /> Bloqueada</>}</span>
+                    <span>{open ? `Geração ${id}` : <><Lock aria-hidden="true" /> Vença o campeão de {regionNames[index - 1]}</>}</span>
                   </button>
                 );
               })}

@@ -20,7 +20,7 @@ export function profileOf(game: GameState): Profile {
   return {
     progress: badges + completedGenerations(progress),
     charm: (progress.bag[hordeCharm] ?? 0) > 0,
-    pool: spawnableSpecies(badges, unlockedRegions()).map(({ id, types, region }) => ({ id, types, region })),
+    pool: spawnableSpecies(badges, unlockedRegions(progress)).map(({ id, types, region }) => ({ id, types, region })),
   };
 }
 
