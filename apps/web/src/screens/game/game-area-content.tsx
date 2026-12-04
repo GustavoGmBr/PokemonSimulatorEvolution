@@ -36,9 +36,10 @@ const MarketScreen = lazy(() => import('./market-screen'));
 const InventoryScreen = lazy(() => import('./inventory-screen'));
 const MissionsScreen = lazy(() => import('./missions-screen').then(({ MissionsScreen }) => ({ default: MissionsScreen })));
 const LineupsScreen = lazy(() => import('./activities-screen').then(({ LineupsScreen }) => ({ default: LineupsScreen })));
-const CasinoScreen = lazy(() => import('./casino/casino-screen'));
 const ChallengesScreen = lazy(() => import('./challenges-screen'));
 const PokemonCenterScreen = lazy(() => import('./pokemon-center-screen'));
+const TowerScreen = lazy(() => import('./tower-screen'));
+const ExpeditionScreen = lazy(() => import('./expedition-screen'));
 
 function TeamPanel({ game, change, navigate, children }: Pick<Props, 'game' | 'change' | 'navigate'> & { children: (open: (uid: string) => void) => ReactNode }) {
   const [openUid, setOpenUid] = useState<string | null>(null);
@@ -181,12 +182,23 @@ export function GameAreaContent(props: Props) {
     case 'mochila':
     case 'missoes':
     case 'equipes':
-    case 'cassino':
       return <Suspense fallback={<p role="status">Carregando…</p>}>
         {area === 'mochila' ? <InventoryScreen game={game} change={change} /> :
           area === 'missoes' ? <MissionsScreen game={game} change={change} /> :
-          area === 'equipes' ? <LineupsScreen game={game} change={change} /> : <CasinoScreen game={game} change={change} />}
+          <LineupsScreen game={game} change={change} />}
       </Suspense>;
+    case 'torre':
+      return (
+        <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Abrindo a Torre…</p>}>
+          <TowerScreen game={game} change={change} />
+        </Suspense>
+      );
+    case 'expedicoes':
+      return (
+        <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Abrindo a Estação…</p>}>
+          <ExpeditionScreen game={game} change={change} />
+        </Suspense>
+      );
     case 'treinadores':
     case 'ginasios':
     case 'torneios':

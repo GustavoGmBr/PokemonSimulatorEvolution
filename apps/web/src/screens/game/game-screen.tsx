@@ -21,7 +21,8 @@ import {
 } from './game-navigation';
 import { StarterPicker } from '../starter-picker';
 import { GameAreaContent } from './game-area-content';
-import { Wallet } from './trainer-card';
+import { formatMoney, Wallet } from './trainer-card';
+import '@/styles/station.css';
 import { useJourneyState } from './use-journey-state';
 
 const PokemonCommands = lazy(() => import('./pokemon-commands'));
@@ -47,9 +48,24 @@ type SidebarSectionProps = {
   subtitle?: string;
   large?: boolean;
   extra?: ReactNode;
+  /** áreas com algo esperando o jogador (ex.: saque de expedição pronto) */
+  alerts?: readonly GameAreaId[];
 };
 
-function SidebarSection({ section, area, open, onToggle, goTo, icon, title = section.label, subtitle, large, extra }: SidebarSectionProps) {
+/** Marca a Estação de Expedição no menu quando o grupo já voltou. */
+function useExpeditionAlert(progress: { expedition?: { active?: { endsAt: number } } }): readonly GameAreaId[] {
+  const endsAt = progress.expedition?.active?.endsAt;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (endsAt === undefined) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, [endsAt]);
+  return endsAt !== undefined && now >= endsAt ? ['expedicoes'] : [];
+}
+
+function SidebarSection({ section, area, open, onToggle, goTo, icon, title = section.label, subtitle, large, extra, alerts = [] }: SidebarSectionProps) {
   const active = (section.areas as readonly GameAreaId[]).includes(area);
   const listId = `game-submenu-${section.id}`;
 
@@ -61,6 +77,7 @@ function SidebarSection({ section, area, open, onToggle, goTo, icon, title = sec
         {subtitle ? (
           <span className="game-profile-text"><strong>{title}</strong><small>{subtitle}</small></span>
         ) : <span>{title}</span>}
+        {!open && alerts.some((id) => (section.areas as readonly GameAreaId[]).includes(id)) && <span className="station-menu-badge" role="img" aria-label="Há algo esperando" />}
         <ChevronDown className={`game-nav-chevron ml-auto ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
       </SidebarMenuButton>
       {open && (
@@ -75,6 +92,7 @@ function SidebarSection({ section, area, open, onToggle, goTo, icon, title = sec
                     onClick={() => goTo(id)}>
                     <item.icon aria-hidden="true" />
                     <span>{item.label}</span>
+                    {alerts.includes(id) && <span className="station-menu-badge" role="img" aria-label="Saque pronto" />}
                     <kbd className="game-nav-key" aria-hidden="true">{shortcutLabel(item.key)}</kbd>
                   </button>
                 </SidebarMenuSubButton>
@@ -110,6 +128,7 @@ function GameLayout({ save, area, pokemonId, onNavigate, onExit, onChangeSprite,
   const [playSeconds, setPlaySeconds] = useState(save.progress.playSeconds);
   const [game, change, gameOver] = useJourneyState(save);
   const liveSave = { ...save, progress: { ...game.progress, playSeconds }, collection: game.collection };
+  const alerts = useExpeditionAlert(game.progress);
   const [newStarter, setNewStarter] = useState<Starter | null>(null);
   const [restartError, setRestartError] = useState('');
 
@@ -339,7 +358,7 @@ function GameLayout({ save, area, pokemonId, onNavigate, onExit, onChangeSprite,
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                   {menuSections.filter(({ id }) => id !== profileSection.id).map((section) => (
-                    <SidebarSection key={section.id} section={section} area={area} goTo={goTo}
+                    <SidebarSection key={section.id} section={section} area={area} goTo={goTo} alerts={alerts}
                       open={Boolean(openSections[section.id])} onToggle={() => toggleSection(section.id)} />
                   ))}
                 </SidebarMenu>
@@ -473,6 +492,19 @@ function GameLayout({ save, area, pokemonId, onNavigate, onExit, onChangeSprite,
           <StarterPicker value={newStarter} onChange={setNewStarter} name="restart-starter" />
           {restartError && <p role="alert" className="text-sm text-destructive">{restartError}</p>}
           <Button disabled={!newStarter} onClick={() => void startNewGamePlus()}>Começar Novo Jogo+</Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(game.progress.casinoNotice) && !game.progress.restart && !gameOver}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>O cassino saiu do jogo</DialogTitle>
+            <DialogDescription>
+              Suas fichas viraram {formatMoney(game.progress.casinoNotice ?? 0)} (₽ 5 cada). Os itens comprados continuam na mochila. No lugar dele
+              chegaram a Torre de Batalha, no menu Batalhas, e as Expedições, no menu Pokémons.
+            </DialogDescription>
+          </DialogHeader>
+          <Button onClick={() => change((state) => ({ ...state, progress: { ...state.progress, casinoNotice: undefined } }))}>Entendi</Button>
         </DialogContent>
       </Dialog>
 

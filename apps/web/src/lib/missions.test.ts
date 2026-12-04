@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  casinoPrice,
   achievementReward, achievements, applyEvent, applyLifetime, describeGoal, emptyLifetime, generateBoard, matches, readMissionState,
   rewardGrowth, tierEnd, tierPeriod, type Board, type Names, type PoolEntry,
 } from './mission-goals.ts';
@@ -37,7 +36,6 @@ test('metas e prêmios crescem com o progresso do jogador', () => {
     const other = high.goals[index]!;
     assert.ok(other.target >= goal.target);
     assert.ok(other.reward.money > goal.reward.money);
-    assert.ok(other.reward.chips > goal.reward.chips);
   });
   assert.ok(high.bonus.money > low.bonus.money);
   assert.equal(rewardGrowth(0), 1);
@@ -87,11 +85,11 @@ test('os eventos contam só nas metas que combinam', () => {
 });
 
 const board = (): Board => ({
-  period: 1, counts: [0, 0, 0], seen: [[], [], []], claimed: [], bonus: { money: 1, chips: 1, items: [] },
+  period: 1, counts: [0, 0, 0], seen: [[], [], []], claimed: [], bonus: { money: 1, items: [] },
   goals: [
-    { kind: 'defeat', target: 2, reward: { money: 1, chips: 1, items: [] } },
-    { kind: 'catch', distinct: true, target: 3, reward: { money: 1, chips: 1, items: [] } },
-    { kind: 'area', target: 10, reward: { money: 1, chips: 1, items: [] } },
+    { kind: 'defeat', target: 2, reward: { money: 1, items: [] } },
+    { kind: 'catch', distinct: true, target: 3, reward: { money: 1, items: [] } },
+    { kind: 'area', target: 10, reward: { money: 1, items: [] } },
   ],
 });
 
@@ -183,10 +181,9 @@ test('o save é lido com segurança: dados ruins são descartados e o formato an
   assert.deepEqual(read.lifetime.counts, { catch: 7 });
 });
 
-test('o bônus de completar a faixa não dá fichas, só dinheiro e itens', () => {
+test('o bônus de completar a faixa dá dinheiro e itens', () => {
   for (const tier of ['quick', 'daily', 'weekly'] as const) for (const progress of [0, 6, 14]) {
     const { bonus } = generateBoard(tier, 11, profile(progress));
-    assert.equal(bonus.chips, 0);
     assert.ok(bonus.money > 0 && bonus.items.length >= 2);
   }
 });
@@ -202,23 +199,30 @@ test('as metas da mesma faixa não repetem tipo nem espécie', () => {
 test('o corte de 60% vale para metas e bônus, e quadros antigos são convertidos ao ler', () => {
   const fresh = generateBoard('daily', 3, profile(0));
   assert.equal(fresh.scaled, true);
-  assert.equal(fresh.goals[0]!.reward.money, 480); // (1200 + 400 * 0) * 0,4
-  assert.equal(fresh.goals[0]!.reward.chips, 240);
-  assert.equal(generateBoard('quick', 3, profile(0)).goals[0]!.reward.money, 40);
+  assert.equal(fresh.goals[0]!.reward.money, 480 + 5 * 240); // dinheiro mais as antigas fichas, a ₽ 5
+  assert.equal(generateBoard('quick', 3, profile(0)).goals[0]!.reward.money, 40 + 5 * 20);
   const old = JSON.parse(JSON.stringify(fresh));
   delete old.scaled;
-  old.goals[0].reward.money = 1200; old.goals[0].reward.chips = 600; old.bonus.money = 25000; old.bonus.chips = 0;
+  old.goals[0].reward = { money: 1200, chips: 600, items: [] }; old.bonus = { money: 25000, chips: 0, items: [] };
   const read = readMissionState({ daily: old, lifetime: {} })!.daily!;
   assert.equal(read.scaled, true);
-  assert.equal(read.goals[0]!.reward.money, 480);
-  assert.equal(read.goals[0]!.reward.chips, 240);
+  assert.deepEqual(read.goals[0]!.reward, { money: 1680, items: [] });
   assert.equal(read.bonus.money, 10000);
   assert.deepEqual(readMissionState({ daily: JSON.parse(JSON.stringify(fresh)), lifetime: {} })!.daily, fresh);
 });
 
-test('o preço dos prêmios do cassino acompanha o crescimento das fichas das missões', () => {
-  assert.equal(casinoPrice(10000, 0), 10000);
-  assert.equal(casinoPrice(10000, 8), 30000);
-  assert.equal(casinoPrice(500, 4), 1000);
-  assert.equal(casinoPrice(100, 17), 525);
+test('quadros abertos com fichas viram dinheiro sem perder o progresso', () => {
+  const fresh = generateBoard('daily', 4, profile(2));
+  const old = JSON.parse(JSON.stringify(applyEvent(fresh, { kind: 'defeat', species: 1 })));
+  old.goals[0].reward = { money: 100, chips: 40, items: [] };
+  const read = readMissionState({ daily: old, lifetime: {} })!.daily!;
+  assert.equal(read.goals[0]!.reward.money, 300);
+  assert.equal(read.counts[0], 1);
+});
+
+test('os quadros completos de todas as faixas sobrevivem à gravação', () => {
+  for (const charm of [false, true]) for (const tier of ['quick', 'daily', 'weekly'] as const) {
+    const board = generateBoard(tier, 5, profile(3, charm));
+    assert.deepEqual(readMissionState(JSON.parse(JSON.stringify({ [tier]: board, lifetime: {} })))![tier], board, `${tier} ${charm}`);
+  }
 });

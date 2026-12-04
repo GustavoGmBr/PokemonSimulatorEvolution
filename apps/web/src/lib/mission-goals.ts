@@ -3,11 +3,13 @@
  * contagem de eventos, conquistas de longo prazo e leitura segura do que vem do save.
  */
 
+import { CHIP_VALUE } from './casino-conversion.ts';
+
 export const tiers = ['quick', 'daily', 'weekly'] as const;
 export type Tier = (typeof tiers)[number];
 export const tierLabels: Record<Tier, string> = { quick: 'Rápidas', daily: 'Diárias', weekly: 'Semanais' };
 
-export const missionKinds = ['defeat', 'catch', 'trainer', 'cup', 'boss', 'evolve', 'horde', 'area'] as const;
+export const missionKinds = ['defeat', 'catch', 'trainer', 'cup', 'boss', 'evolve', 'horde', 'area', 'tower', 'towerBoss'] as const;
 export type MissionKind = (typeof missionKinds)[number];
 
 const HOUR = 3_600_000;
@@ -31,9 +33,9 @@ export function tierEnd(tier: Tier, period: number, offset = 0) {
 }
 
 export type Filter = { type?: string; species?: number; region?: number; shiny?: true; stars?: number };
-export type Reward = { money: number; chips: number; items: [string, number][] };
+export type Reward = { money: number; items: [string, number][] };
 export type Goal = { kind: MissionKind; filter?: Filter; distinct?: true; target: number; reward: Reward };
-export type Board = { /** presente quando o dinheiro e as fichas já estão com o corte de 60% */ scaled?: true; period: number; goals: Goal[]; counts: number[]; seen: number[][]; claimed: number[]; bonus: Reward };
+export type Board = { /** presente quando o dinheiro já está com o corte de 60% */ scaled?: true; period: number; goals: Goal[]; counts: number[]; seen: number[][]; claimed: number[]; bonus: Reward };
 export type Lifetime = { counts: Record<string, number>; claimed: Record<string, number> };
 export type MissionState = { quick?: Board; daily?: Board; weekly?: Board; lifetime: Lifetime };
 
@@ -44,7 +46,7 @@ export type MissionEvent = {
 /** Espécie que pode aparecer agora no mapa (a base para sortear tipos, espécies e gerações). */
 export type PoolEntry = { id: number; types: readonly string[]; region: number };
 /** O que o jogo informa sobre o jogador: `progress` = insígnias + gerações concluídas; `charm` = tem o Amuleto de Horda. */
-export type Profile = { progress: number; charm: boolean; pool: readonly PoolEntry[] };
+export type Profile = { progress: number; charm: boolean; pool: readonly PoolEntry[]; /** a Torre de Batalha está aberta */ tower?: boolean };
 
 export const emptyLifetime = (): Lifetime => ({ counts: {}, claimed: {} });
 export const emptyMissionState = (): MissionState => ({ lifetime: emptyLifetime() });
@@ -122,40 +124,47 @@ const slots: Record<Tier, (charm: boolean) => Template[]> = {
   ],
 };
 
+/** Metas da Torre de Batalha, somadas ao fim das faixas quando ela está aberta. */
+const towerSlots: Record<Tier, Template[]> = {
+  quick: [],
+  daily: [{ kind: 'tower', base: 5, grow: 0 }, { kind: 'towerBoss', base: 1, grow: 0 }],
+  weekly: [{ kind: 'tower', base: 25, grow: 0 }, { kind: 'towerBoss', base: 3, grow: 0 }],
+};
+
 const essences = ['iv-hp', 'iv-attack', 'iv-defense', 'iv-special-attack', 'iv-special-defense', 'iv-speed'] as const;
 const candyFor = (progress: number) => progress < 3 ? 'exp-candy-p' : progress < 8 ? 'exp-candy-m' : progress < 14 ? 'exp-candy-g' : 'exp-candy-gg';
 const ballFor = (progress: number) => progress >= 5 ? 'ultra-ball' : 'great-ball';
-/** Quanto os prêmios em dinheiro e fichas crescem com o progresso (insígnias + gerações). */
+/** Quanto os prêmios em dinheiro crescem com o progresso (insígnias + gerações). */
 export const rewardGrowth = (progress: number) => 1 + progress * 0.25;
-/** Preço de um prêmio da loja do cassino: acompanha o ganho de fichas das missões, que cresce com o progresso (mesma curva dos prêmios). */
-export const casinoPrice = (base: number, progress: number) => Math.round(base * rewardGrowth(progress));
-/** Dinheiro e fichas das missões periódicas valem 40% do valor base (corte de 60%). */
+/** O dinheiro das missões periódicas vale 40% do valor base (corte de 60%). */
 export const payoutShare = 0.4;
 const scale = (value: number, progress: number) => Math.round(value * rewardGrowth(progress) * payoutShare);
+/** O que antes vinha em fichas de cassino hoje vem em dinheiro. */
+const money = (base: number, formerChips: number, progress: number) => scale(base, progress) + CHIP_VALUE * scale(formerChips, progress);
 
 function slotReward(tier: Tier, slot: number, kind: MissionKind, progress: number, random: () => number): Reward {
   const thing = kind === 'catch' || kind === 'trainer' ? ballFor(progress) : candyFor(progress);
   if (tier === 'quick') {
-    return { money: scale(100 + 50 * slot, progress), chips: scale(50 + 25 * slot, progress), items: [[thing, 1], [essences[slot % 6]!, 1]] };
+    return { money: money(100 + 50 * slot, 50 + 25 * slot, progress), items: [[thing, 1], [essences[slot % 6]!, 1]] };
   }
   const essence = essences[Math.floor(random() * 6)]!;
   if (tier === 'daily') {
     const items: [string, number][] = [[thing, 2], [essence, 1]];
     if (slot >= 6) items.push(['rare-candy', 1]);
-    return { money: scale(1200 + 400 * slot, progress), chips: scale(600 + 200 * slot, progress), items };
+    return { money: money(1200 + 400 * slot, 600 + 200 * slot, progress), items };
   }
-  return { money: scale(8000 + 2000 * slot, progress), chips: scale(4000 + 1000 * slot, progress),
+  return { money: money(8000 + 2000 * slot, 4000 + 1000 * slot, progress),
     items: [[thing, 3], [essence, 2], ['rare-candy', slot >= 9 ? 2 : 1]] };
 }
 
-/** O bônus de completar a faixa dá só dinheiro e itens (sem fichas de cassino). */
+/** O bônus de completar a faixa dá dinheiro e itens. */
 function bonusReward(tier: Tier, progress: number, random: () => number): Reward {
   const essence = essences[Math.floor(random() * 6)]!;
   const ball = ballFor(progress);
-  if (tier === 'quick') return { money: scale(4000, progress), chips: 0, items: [['rare-candy', 1], [ball, 2]] };
-  if (tier === 'daily') return { money: scale(25000, progress), chips: 0, items: [['rare-candy', 4], [essence, 3], [ball, 5]] };
+  if (tier === 'quick') return { money: scale(4000, progress), items: [['rare-candy', 1], [ball, 2]] };
+  if (tier === 'daily') return { money: scale(25000, progress), items: [['rare-candy', 4], [essence, 3], [ball, 5]] };
   const second = essences[(essences.indexOf(essence) + 1 + Math.floor(random() * 5)) % 6]!;
-  return { money: scale(140000, progress), chips: 0, items: [['rare-candy', 12], [essence, 4], [second, 3], [ball, 10], ['max-revive', 3]] };
+  return { money: scale(140000, progress), items: [['rare-candy', 12], [essence, 4], [second, 3], [ball, 10], ['max-revive', 3]] };
 }
 
 const seedOf = (tier: Tier, period: number) => (Math.imul(period | 0, 2654435761) ^ (tiers.indexOf(tier) + 1) * 40503) >>> 0;
@@ -167,7 +176,7 @@ export function generateBoard(tier: Tier, period: number, profile: Profile): Boa
   const types = [...new Set(pool.flatMap((entry) => entry.types))];
   const regions = [...new Set(pool.map((entry) => entry.region))];
   const used = new Set<string>();
-  const goals = slots[tier](profile.charm).map((template, slot): Goal => {
+  const goals = [...slots[tier](profile.charm), ...(profile.tower ? towerSlots[tier] : [])].map((template, slot): Goal => {
     const grow = template.grow ?? 0.1;
     const target = Math.max(1, Math.round(template.base * (1 + progress * grow)));
     let filter: Filter | undefined = template.stars ? { stars: template.stars } : undefined;
@@ -213,13 +222,15 @@ export function describeGoal(goal: { kind: MissionKind; filter?: Filter; distinc
     case 'evolve': return `Evolua ${target} Pokémon`;
     case 'horde': return `Vença ${target} ${target === 1 ? 'horda' : 'hordas'}`;
     case 'area': return `Use golpes em área ${target} ${target === 1 ? 'vez' : 'vezes'}`;
+    case 'tower': return `Vença ${target} ${target === 1 ? 'luta' : 'lutas'} na Torre de Batalha`;
+    case 'towerBoss': return `Derrote ${target} ${target === 1 ? 'Chefe' : 'Chefes'} da Torre`;
   }
 }
 
 // ---------- conquistas (longo prazo) ----------
 
 export type Achievement = {
-  id: string; label: string; kind?: MissionKind; filter?: Filter; derived?: 'dex' | 'types'; levels: readonly number[];
+  id: string; label: string; kind?: MissionKind; filter?: Filter; derived?: 'dex' | 'types' | 'tower'; levels: readonly number[];
 };
 
 export const achievements: readonly Achievement[] = [
@@ -236,9 +247,10 @@ export const achievements: readonly Achievement[] = [
   { id: 'area', label: 'Usar golpes em área', kind: 'area', levels: [10, 50, 200, 600, 1500] },
   { id: 'dex', label: 'Espécies na Pokédex', derived: 'dex', levels: [10, 25, 50, 100, 150, 250, 400, 600] },
   { id: 'types', label: 'Tipos diferentes capturados', derived: 'types', levels: [3, 6, 10, 14, 18] },
+  { id: 'tower', label: 'Recorde de vitórias na Torre de Batalha', derived: 'tower', levels: [7, 21, 35, 49, 70] },
 ];
 
-export type Derived = { dex: number; types: number };
+export type Derived = { dex: number; types: number; tower: number };
 
 export function achievementValue(achievement: Achievement, lifetime: Lifetime, derived: Derived) {
   return achievement.derived ? derived[achievement.derived] : lifetime.counts[achievement.id] ?? 0;
@@ -265,7 +277,7 @@ export function achievementReward(position: number, level: number): Reward {
     [['rare-candy', 4], [essence, 3], ['ultra-ball', 5]],
     [['rare-candy', 8], [essence, 5], ['max-revive', 3]],
   ];
-  return { money: 2000 * 3 ** step * extra, chips: 1000 * 2 ** step * extra,
+  return { money: 2000 * 3 ** step * extra + CHIP_VALUE * 1000 * 2 ** step * extra,
     items: items[step]!.map(([name, quantity]) => [name, quantity * extra] as [string, number]) };
 }
 
@@ -276,13 +288,16 @@ const integer = (value: unknown, min: number, max: number): value is number => N
 const itemId = /^[a-z0-9-]{1,40}$/;
 
 function readReward(value: unknown): Reward | undefined {
-  if (!isRecord(value) || !integer(value.money, 0, 1e9) || !integer(value.chips, 0, 1e9) || !Array.isArray(value.items) || value.items.length > 8) return;
+  if (!isRecord(value) || !integer(value.money, 0, 1e9) || !Array.isArray(value.items) || value.items.length > 8) return;
+  // Prêmios salvos antes da saída do cassino ainda trazem fichas: elas viram dinheiro.
+  if (value.chips !== undefined && !integer(value.chips, 0, 1e9)) return;
+  const chips = (value.chips as number | undefined) ?? 0;
   const items: [string, number][] = [];
   for (const entry of value.items) {
     if (!Array.isArray(entry) || typeof entry[0] !== 'string' || !itemId.test(entry[0]) || !integer(entry[1], 1, 999)) return;
     items.push([entry[0], entry[1]]);
   }
-  return { money: value.money, chips: value.chips, items };
+  return { money: value.money + CHIP_VALUE * chips, items };
 }
 
 function readFilter(value: unknown): Filter | undefined | null {
@@ -305,8 +320,11 @@ function readGoal(value: unknown): Goal | undefined {
   return { kind: value.kind as MissionKind, ...(filter ? { filter } : {}), ...(value.distinct === true ? { distinct: true as const } : {}), target: value.target, reward };
 }
 
+/** Folga para a faixa semanal completa, que passa de 20 metas. */
+const maxGoals = 40;
+
 function readBoard(value: unknown): Board | undefined {
-  if (!isRecord(value) || !integer(value.period, 0, 1e9) || !Array.isArray(value.goals) || value.goals.length < 1 || value.goals.length > 16) return;
+  if (!isRecord(value) || !integer(value.period, 0, 1e9) || !Array.isArray(value.goals) || value.goals.length < 1 || value.goals.length > maxGoals) return;
   const goals = value.goals.map(readGoal);
   if (goals.some((goal) => !goal) || !Array.isArray(value.counts) || !Array.isArray(value.seen) || !Array.isArray(value.claimed)) return;
   const valid = goals as Goal[];
@@ -323,7 +341,7 @@ function readBoard(value: unknown): Board | undefined {
   if (!bonus) return;
   // Quadros salvos antes do corte de 60% mantêm o progresso, mas passam a pagar o valor novo.
   if (value.scaled === true) return { scaled: true, period: value.period, goals: valid, counts, seen, claimed, bonus };
-  const cut = (reward: Reward): Reward => ({ ...reward, money: Math.round(reward.money * payoutShare), chips: Math.round(reward.chips * payoutShare) });
+  const cut = (reward: Reward): Reward => ({ ...reward, money: Math.round(reward.money * payoutShare) });
   return { scaled: true, period: value.period, goals: valid.map((goal) => ({ ...goal, reward: cut(goal.reward) })), counts, seen, claimed, bonus: cut(bonus) };
 }
 

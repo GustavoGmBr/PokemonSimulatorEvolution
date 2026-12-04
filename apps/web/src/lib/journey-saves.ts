@@ -2,7 +2,9 @@ import { defaultTrainerSprite, getTrainerSprite, isTrainerGender, type TrainerGe
 import { readWild, type WildBoard } from './wild';
 import { newCollection, pokedexTotal, readCollection, type Collection } from './pokemon-collection';
 import { readMarket, type MarketStock } from './market';
-import { readCasinoRound, type CasinoRound } from './casino';
+import { CHIP_VALUE, legacyChips } from './casino-conversion.ts';
+import { readTower, type TowerState } from './tower-save';
+import { readExpedition, type ExpeditionState } from './expedition-save';
 import { readMissionState, type MissionState } from './mission-goals';
 import { gameStorage } from './game-storage.ts';
 
@@ -50,7 +52,10 @@ export type JourneyProgress = {
   restart: boolean;
   money: number;
   bag: Bag;
-  casinoChips: number;
+  /** aviso ainda não lido: quanto as fichas do antigo cassino renderam em ₽ */
+  casinoNotice?: number;
+  tower?: TowerState;
+  expedition?: ExpeditionState;
   badges: number;
   caughtSpecies: number[];
   playSeconds: number;
@@ -61,7 +66,6 @@ export type JourneyProgress = {
   challenges: ChallengeProgress;
   missions?: MissionState;
   lineups?: { id: string; name: string; uids: string[] }[];
-  casinoRound?: CasinoRound;
 };
 export type ImportedJourney = JourneyDraft & { progress?: JourneyProgress; collection?: Collection; wild?: WildBoard | null; mode?: GameMode };
 export type JourneySave = JourneyDraft & { id: string; progress: JourneyProgress; collection: Collection; wild: WildBoard | null };
@@ -78,7 +82,6 @@ export function newProgress(starter: Starter, createdAt: string | null = new Dat
     restart: false,
     money: startingMoney,
     bag: { ...startingBag },
-    casinoChips: 0,
     badges: 0,
     caughtSpecies: [starterSpeciesIds[starter]],
     playSeconds: 0,
@@ -138,13 +141,21 @@ function readProgress(value: unknown, starter: Starter): JourneyProgress {
   const createdAt = typeof value.createdAt === 'string' && !Number.isNaN(Date.parse(value.createdAt))
     ? value.createdAt : null;
 
+  // Saves de antes da saída do cassino: as fichas viram dinheiro uma única vez (os campos antigos não são regravados).
+  const refund = legacyChips(value) * CHIP_VALUE;
+  const notice = readCount(value.casinoNotice, 0) + refund;
+  const tower = readTower(value.tower);
+  const expedition = readExpedition(value.expedition);
+
   return {
     mode: value.mode === 'permadeath' ? 'permadeath' : 'normal',
     cycle: Math.min(readCount(value.cycle, 0), 999),
     restart: value.restart === true,
-    money: readCount(value.money, base.money),
+    money: readCount(value.money, base.money) + refund,
+    ...(notice > 0 ? { casinoNotice: notice } : {}),
+    ...(tower ? { tower } : {}),
+    ...(expedition ? { expedition } : {}),
     bag: readBag(value.bag),
-    casinoChips: readCount(value.casinoChips, base.casinoChips),
     badges: Math.min(readCount(value.badges, base.badges), totalBadges),
     caughtSpecies: species,
     playSeconds: readCount(value.playSeconds, base.playSeconds),
@@ -165,7 +176,6 @@ function readProgress(value: unknown, starter: Starter): JourneyProgress {
       const uids = [...new Set(entry.uids.filter((uid): uid is string => typeof uid === 'string'))].slice(0, 6);
       return uids.length ? [{ id: entry.id, name: entry.name.trim().slice(0, 24), uids }] : [];
     }) : undefined,
-    casinoRound: readCasinoRound(value.casinoRound),
   };
 }
 
@@ -217,8 +227,16 @@ export function loadSaves(storage: Pick<Storage, 'getItem'>): JourneySave[] {
 
 export async function updateSaves(change: (current: JourneySave[]) => JourneySave[]) {
   const write = () => {
-    const saves = change(loadSaves(gameStorage));
-    gameStorage.setItem(savesKey, JSON.stringify({ version, saves }));
+    const fresh = gameStorage.getItem(savesKey) === null;
+    const before = loadSaves(gameStorage);
+    const saves = change(before);
+    const known = new Set(fresh ? [] : before.map((save) => save.id));
+    const kept = new Set(saves.map((save) => save.id));
+    gameStorage.writeSaves(JSON.stringify({ version, saves }), {
+      changed: saves.filter((save) => !before.includes(save)).map((save) => save.id),
+      added: saves.filter((save) => !known.has(save.id)).map((save) => save.id),
+      removed: [...known].filter((id) => !kept.has(id)),
+    });
     return saves;
   };
 
@@ -243,7 +261,12 @@ export function createSave({ progress, collection, wild, mode, ...draft }: Impor
 export function restartJourney(state: { progress: JourneyProgress }, starter: Starter) {
   const { progress } = state;
   return {
-    progress: { ...newProgress(starter, progress.createdAt, progress.mode), cycle: progress.cycle, playSeconds: progress.playSeconds },
+    progress: {
+      ...newProgress(starter, progress.createdAt, progress.mode), cycle: progress.cycle, playSeconds: progress.playSeconds,
+      // A Torre guarda os PB e o recorde (a corrida acaba); a Estação de Expedição continua como estava.
+      ...(progress.tower ? { tower: { points: progress.tower.points, total: progress.tower.total, record: progress.tower.record } } : {}),
+      ...(progress.expedition ? { expedition: progress.expedition } : {}),
+    },
     collection: newCollection(starterSpeciesIds[starter]),
     wild: null,
   };

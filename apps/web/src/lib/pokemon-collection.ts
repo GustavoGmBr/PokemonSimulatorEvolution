@@ -89,7 +89,7 @@ function readNames(value: unknown, max: number): string[] | undefined {
   return names.length > 0 ? [...new Set(names)].slice(0, max) : undefined;
 }
 
-function readPokemon(value: unknown): OwnedPokemon | null {
+export function readPokemon(value: unknown): OwnedPokemon | null {
   if (!isRecord(value)) return null;
   const { uid, species, nickname, level, shiny, shadow, favorite, ivs } = value;
   if (typeof uid !== 'string' || !uid || typeof species !== 'number' || !Number.isSafeInteger(species) ||
@@ -396,15 +396,17 @@ export function pokemonCount(collection: Collection) {
  * Morte permanente: apaga os Pokémon derrotados (favoritos também). Enquanto sobrar algum Pokémon, a equipe não fica vazia:
  * entra o de maior nível do PC. Sem nenhum Pokémon, a equipe fica vazia e quem chamou encerra o jogo.
  */
-export function loseDefeated(collection: Collection, uids: readonly string[]): Collection {
+export function loseDefeated(collection: Collection, uids: readonly string[], away: ReadonlySet<string> = new Set()): Collection {
   const dead = new Set(uids);
   const team = collection.team.filter((pokemon) => !dead.has(pokemon.uid));
   const boxes = collection.boxes.map((box) => ({ ...box, slots: box.slots.map((slot) => (slot && dead.has(slot.uid) ? null : slot)) }));
   if (team.length === 0) {
+    // Quem está em expedição só assume se não sobrar mais ninguém.
     let best: { box: number; index: number } | null = null;
+    const rank = (pokemon: OwnedPokemon) => (away.has(pokemon.uid) ? 0 : 1000) + pokemon.level;
     for (const [box, { slots }] of boxes.entries()) {
       for (const [index, slot] of slots.entries()) {
-        if (slot && (!best || slot.level > boxes[best.box]!.slots[best.index]!.level)) best = { box, index };
+        if (slot && (!best || rank(slot) > rank(boxes[best.box]!.slots[best.index]!))) best = { box, index };
       }
     }
     if (best) {

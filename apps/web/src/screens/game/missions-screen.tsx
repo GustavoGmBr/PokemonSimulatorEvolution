@@ -22,6 +22,7 @@ type Tab = Tier | 'achievements';
 const groups: { title: string; kinds: readonly MissionKind[] }[] = [
   { title: 'Captura', kinds: ['catch'] },
   { title: 'Combate', kinds: ['defeat', 'trainer', 'cup', 'boss'] },
+  { title: 'Torre de Batalha', kinds: ['tower', 'towerBoss'] },
   { title: 'Hordas e golpes em área', kinds: ['horde', 'area'] },
   { title: 'Evolução', kinds: ['evolve'] },
 ];
@@ -45,14 +46,13 @@ function countdown(ms: number) {
 function RewardLine({ reward }: { reward: Reward }) {
   return <ul className="mission-reward" aria-label="Prêmio">
     <li>{formatMoney(reward.money)}</li>
-    {reward.chips > 0 && <li>{reward.chips.toLocaleString('pt-BR')} fichas</li>}
     {reward.items.map(([item, quantity]) => <li key={item} className="mission-item">
       <ItemIcon item={item} size={20} />{quantity}× {itemName(item)}
     </li>)}
   </ul>;
 }
 
-const summary = (reward: Reward) => `Prêmio resgatado: ${formatMoney(reward.money)}${reward.chips > 0 ? `, ${reward.chips.toLocaleString('pt-BR')} fichas` : ''}${
+const summary = (reward: Reward) => `Prêmio resgatado: ${formatMoney(reward.money)}${
   reward.items.map(([item, quantity]) => `, ${quantity}× ${itemName(item)}`).join('')}.`;
 
 export function MissionsScreen({ game, change }: Props) {

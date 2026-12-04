@@ -9,6 +9,7 @@ import { GameScreen } from '@/screens/game/game-screen';
 import { gameUrl, readGameUrl } from '@/screens/game/game-navigation';
 import { FxGalleryScreen } from '@/screens/fx-gallery-screen';
 import { gameStorage } from '@/lib/game-storage';
+import { SaveWarning } from '@/components/save-warning';
 
 function subscribeToRoute(listener: () => void) {
   window.addEventListener('hashchange', listener);
@@ -75,6 +76,7 @@ export function App() {
   return (
     <>
       <Routes />
+      <SaveWarning />
       {videoEnabled && <VideoDock />}
     </>
   );

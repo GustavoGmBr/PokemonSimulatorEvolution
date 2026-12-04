@@ -32,6 +32,7 @@ import { levelCapOf } from '@/lib/wild';
 import { ivStars } from '@/lib/ivs';
 import { catchBonusOf, luckyEggOf } from '@/lib/charms';
 import { canFight, faintedTeamMessage } from '@/lib/pokemon-center';
+import { finishFight, towerOf } from '@/lib/tower';
 
 type Mon = {
   index: number; speciesId: number; name: string; level: number; hp: number; maxHp: number;
@@ -75,6 +76,10 @@ function monOf(c: Combatant, index: number): Mon {
     confused: c.confusion > 0, shiny: c.shiny, shadow: c.shadow === true, stars: ivStars(c.ivs), form: c.form, xp: levelProgress(species.growthRate, c.level, c.exp), stages: { ...c.stages },
   };
 }
+
+const emptyOutcome = (result: NonNullable<BattleState['result']>) => ({
+  result, money: 0, caught: null, caughtAll: [], levels: [], problem: null, lost: [], fainted: [], gameOver: false,
+});
 
 const sleep = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
 const level = (hp: number, max: number) => (hp / max > 0.5 ? 'high' : hp / max > 0.2 ? 'mid' : 'low');
@@ -132,7 +137,8 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
   onFinish: (settle: (state: GameState) => GameState) => void;
 }) {
   const playerCap = levelCapOf(game.progress);
-  const initial = useMemo(() => encounter?.horde ? startHordeBattle(game.collection.team, encounter, game.collection.companion, playerCap) : opponent ? startOpponentBattle(game.collection.team, opponent.team, {
+  const tower = opponent?.mode === 'torre';
+  const initial = useMemo(() => opponent?.start ? opponent.start() : encounter?.horde ? startHordeBattle(game.collection.team, encounter, game.collection.companion, playerCap) : opponent ? startOpponentBattle(game.collection.team, opponent.team, {
     name: opponent.name, title: opponent.title, skill: opponent.skill, lastSwitch: -3,
     bag: opponent.skill > 1 ? [{ item: 'super-potion', name: 'Super Poção', heal: 50, cures: false, qty: 1 }] : [],
   }, opponent.cap, playerCap) : startWildBattle(game.collection.team, encounter!, game.collection.companion, playerCap), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -145,7 +151,8 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
   const textCps = useRef(60);
   const ballUsed = useRef<string | null>(null);
   const [battle, setBattle] = useState<BattleState>(initial.state);
-  const [bag, setBag] = useState(game.progress.bag);
+  // Na Torre de Batalha não há itens.
+  const [bag, setBag] = useState(tower ? {} : game.progress.bag);
   const [display, setDisplay] = useState<Display>(() => {
     const foes = initial.state.horde ? initial.state.foe.team.map((c, index): HordeMon => ({ ...monOf(c, index), state: 'hidden' })) : undefined;
     return {
@@ -397,8 +404,12 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
   const items = battleBag(bag, battle.kind);
   const ended = battle.phase === 'ended' && !busy;
   const bossBalls = opponent?.mode === 'chefes' && battle.result === 'win' && !bossCaught ? battleBag(bag, 'wild').balls : [];
-  const settle = (state: GameState) => settleBattle(state, battle, bag, encounter?.id ?? null,
-    ballUsed.current, opponent?.reward, opponent?.mode !== 'torneios');
+  const settle = (state: GameState) => {
+    if (!tower) return settleBattle(state, battle, bag, encounter?.id ?? null, ballUsed.current, opponent?.reward, opponent?.mode !== 'torneios');
+    // A Torre é uma simulação: só a corrida muda (sem XP, dinheiro, estatísticas nem Morte Permanente).
+    const next = finishFight(battle)(state);
+    return { state: typeof next === 'string' ? state : next, outcome: emptyOutcome(battle.result ?? 'lose') };
+  };
   const settled = useMemo(() => ended ? settle(game) : null, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = () => {
@@ -406,7 +417,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
     finished.current = true;
     onFinish((state) => {
       const result = settle(state).state;
-      const completed = opponent ? completeOpponent(result, opponent, battle.result === 'win') : result;
+      const completed = opponent && !tower ? completeOpponent(result, opponent, battle.result === 'win') : result;
       const kept = opponent && bossCaught ? keepBoss(completed, opponent.team[0]!, bossCaught) : completed;
       return typeof kept === 'string' ? completed : kept;
     });
@@ -449,7 +460,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
       if (menu !== 'main') return;
       event.preventDefault();
       if (action === 'fight') setMenu('moves');
-      else if (action === 'bag') setMenu('bag');
+      else if (action === 'bag' && !tower) setMenu('bag');
       else if (action === 'team') setMenu('team');
       else if (action === 'run' && battle.kind !== 'trainer') void run({ kind: 'run' });
     };
@@ -515,6 +526,8 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
               <div className="battle-result">
                 <h2>{resultTitle}</h2>
                 <ul>
+                  {tower && battle.result === 'win' && <li>Você ganhou {towerOf(settled.state.progress).points - towerOf(game.progress).points} PB.{towerOf(settled.state.progress).run?.team.every((member) => member.hp === undefined) ? ' Bloco concluído: sua equipe foi curada.' : ''}</li>}
+                  {tower && battle.result !== 'win' && <li>A corrida terminou. Os PB já ganhos continuam com você.</li>}
                   {settled.outcome.caughtAll.map((pokemon) => <li key={pokemon.uid}>{pokemon.nickname ?? getPokemon(pokemon.species)?.displayName ?? foe.name} foi para o seu time ou PC.</li>)}
                   {settled.outcome.problem && <li className="battle-error">{settled.outcome.problem}</li>}
                   {settled.outcome.money > 0 && <li>Você ganhou ₽ {settled.outcome.money.toLocaleString('pt-BR')}.</li>}
@@ -522,7 +535,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
                   {settled.outcome.fainted.length > 0 && battle.kind === 'wild' && game.progress.mode !== 'permadeath' && <li>Desmaiados: {settled.outcome.fainted.join(', ')}. Cure-os no Centro Pokémon ou no mapa por ₽ 500.</li>}
                   {settled.outcome.lost.map((name) => <li key={name} className="battle-error">{name} foi derrotado e perdido para sempre.</li>)}
                   {settled.outcome.gameOver && <li className="battle-error">Todos os seus Pokémon foram derrotados. O save será apagado.</li>}
-                  {battle.kind === 'trainer' && game.progress.mode !== 'permadeath' && <li>Sua equipe foi curada.</li>}
+                  {battle.kind === 'trainer' && !tower && game.progress.mode !== 'permadeath' && <li>Sua equipe foi curada.</li>}
                   {battle.result === 'fled' && <li>{battle.horde && settled.outcome.caughtAll.length > 0 ? 'O restante da horda foi embora.' : battle.horde ? 'A horda continua no mapa.' : 'O Pokémon continua no mapa.'}</li>}
                   {opponent?.mode === 'chefes' && battle.result === 'win' && !bossCaught && bossMisses === 0 && bossBalls.length > 0 && <li>{foe.name} está enfraquecido: dá para tentar capturá-lo antes de continuar.</li>}
                   {bossMisses > 0 && !bossCaught && <li>{foe.name} escapou {bossMisses === 1 ? 'da bola' : `de ${bossMisses} bolas`}.</li>}
@@ -551,7 +564,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
             {!ended && menu === 'main' && (
               <div className="battle-menu-grid">
                 <button type="button" className="battle-btn" data-primary="true" disabled={busy} onClick={() => setMenu('moves')}>Lutar <kbd className="battle-key">{keys.fight}</kbd></button>
-                <button type="button" className="battle-btn" disabled={busy} onClick={() => setMenu('bag')}>Mochila <kbd className="battle-key">{keys.bag}</kbd></button>
+                <button type="button" className="battle-btn" disabled={busy || tower} onClick={() => setMenu('bag')}>Mochila <kbd className="battle-key">{keys.bag}</kbd></button>
                 <button type="button" className="battle-btn" disabled={busy} onClick={() => setMenu('team')}>Pokémon <kbd className="battle-key">{keys.team}</kbd></button>
                 <button type="button" className="battle-btn" disabled={busy || battle.kind === 'trainer'} onClick={() => void run({ kind: 'run' })}>Fugir <kbd className="battle-key">{keys.run}</kbd></button>
               </div>

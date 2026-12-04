@@ -6,7 +6,7 @@ import type { GameState } from '../game-state';
 import { rollIvs } from '../ivs';
 import { defaultSpriteByGender, getTrainerSprite, trainerSprites, type TrainerGender } from '../trainer-sprites';
 import type { WildEncounter } from '../wild';
-import type { TrainerInfo } from './engine';
+import type { createBattle, TrainerInfo } from './engine';
 import { resumableRng } from './rng';
 import { speciesName } from './session';
 import { recordSimple } from '../missions';
@@ -15,12 +15,14 @@ import { earn } from '../rewards';
 type Mode = 'treinadores' | 'ginasios' | 'torneios' | 'chefes';
 export type ChallengeMode = Mode;
 export type Opponent = {
-  id: string; mode: Mode; name: string; title: string; sprite?: string; partnerSprite?: string; team: WildEncounter[];
+  id: string; mode: Mode | 'torre'; name: string; title: string; sprite?: string; partnerSprite?: string; team: WildEncounter[];
   skill: TrainerInfo['skill']; reward: number; cap?: number; note?: string;
   circuit?: string; gym?: boolean; champion?: boolean; cycle?: number;
   tournament?: { tier: string; round: number; seed: number };
   /** Novo Jogo+: o nível dos adversários é a média da equipe somada a este ajuste. */
   levelOffset?: number;
+  /** A Torre de Batalha monta a própria luta (equipe da corrida, nivelada). */
+  start?: () => ReturnType<typeof createBattle>;
 };
 
 // ---------- Novo Jogo+ ----------
@@ -47,7 +49,7 @@ const femaleNames = ['Lia', 'Clara', 'Alice', 'Marina', 'Sofia', 'Júlia'];
 const pick = <T,>(list: readonly T[], rand: () => number) => list[Math.floor(rand() * list.length)]!;
 const battlePool = pokedexEntries.filter((entry) => getBattleSpecies(entry.id));
 
-function npc(rand: () => number) {
+export function npc(rand: () => number) {
   const gender: TrainerGender = rand() < .5 ? 'male' : 'female';
   const options = trainerSprites.filter((sprite) => sprite.gender === gender && /_(male|female)$/.test(sprite.id));
   return {
@@ -148,7 +150,7 @@ export const scalingTier = { id: 'copa-evolution', name: 'Copa Evolution', size:
 export type Tier = (typeof tiers)[number] | typeof scalingTier;
 export const availableTiers = (postGame: boolean): readonly Tier[] => (postGame ? [...tiers, scalingTier] : tiers);
 
-function seeded(seed: number) {
+export function seeded(seed: number) {
   const rng = resumableRng(seed);
   return () => rng.int(1 << 24) / (1 << 24);
 }

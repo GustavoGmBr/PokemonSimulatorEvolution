@@ -1,3 +1,15 @@
+## Pokémon Simulator Evolution 1.8.0
+
+- **Novidade: Torre de Batalha** (menu Batalhas, Ctrl J; abre com 4 insígnias): escolha 3 Pokémon de espécies diferentes, da equipe ou do PC, e vença o máximo de lutas seguidas. Todos lutam nivelados, começando no nível 50 e subindo até o 100. Não há itens, captura, XP nem dinheiro, e ninguém é perdido, nem na Morte Permanente. O HP e os status continuam de uma luta para outra; a cada 7ª luta vem um Chefe da Torre e depois dele a equipe é curada. Perder, desistir ou fechar o jogo no meio de uma luta encerra a corrida. As vitórias rendem **Pontos de Batalha (PB)**, usados na Loja da Torre (doces, essências de IV, Master Ball e Pedra Brilhante). A Torre tem missões, uma conquista e o seu recorde aparece no cartão do treinador.
+
+- **Novidade: Expedições** (menu Pokémons, Ctrl Z; abrem com 1 insígnia): envie um grupo do PC, de até 50 Pokémon nos destinos maiores, para um dos 9 destinos. Elas duram de 10 minutos a 1 hora, contados mesmo com o jogo fechado, e rendem dinheiro, itens e às vezes Pokémon novos. Cada destino pede nível, tipo e poder de fogo, e passar do poder pedido aumenta o saque. **Brilhantes** só vêm da Ilha das Marés em diante e **Shadows** da Torre Assombrada em diante. Há escolha automática, repetição do último envio, modo difícil (depois do campeão de Kanto) e pesquisas que melhoram o saque. Concluir regiões libera espécies novas e melhora as recompensas. Um aviso no menu indica quando o grupo voltou.
+
+- **O cassino saiu do jogo:** as fichas guardadas viram dinheiro (**₽ 5 por ficha**) quando o save é aberto, com um aviso mostrando o valor. Os itens comprados continuam na mochila. As missões que davam fichas agora dão dinheiro.
+
+- **Gravação mais segura:** se o servidor não conseguir salvar, o jogo não descarta mais nada: continua tentando e mostra um aviso até conseguir. Duas janelas abertas também deixam de apagar as jornadas uma da outra.
+
+- **Correção: o progresso das missões semanais não se perde mais:** a lista semanal era descartada e refeita cada vez que o save era aberto.
+
 ## Pokémon Simulator Evolution 1.7.5
 
 - **Correção: a próxima região agora abre ao vencer o campeão:** só Kanto estava liberada e as outras ficavam bloqueadas para sempre. Agora cada região dos Selvagens abre quando você vence o campeão da anterior (Johto depois de Kanto, Hoenn depois de Johto e assim por diante), e a lista mostra qual campeão falta. No Novo Jogo+ todas ficam abertas. As espécies das regiões liberadas passam a aparecer no mapa, nas missões e no mercado, e as ofertas do mercado de uma região recém-aberta deixam de custar o dobro.

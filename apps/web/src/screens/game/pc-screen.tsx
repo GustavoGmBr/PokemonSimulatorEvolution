@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
-import { ChevronLeft, ChevronRight, Coins, FlaskConical, Heart, HeartOff, Hand, ListChecks, Plus, Search, X } from 'lucide-react';
+import { awayUids } from '@/lib/expedition-lock';
+import '@/styles/station.css';
+import { Compass, ChevronLeft, ChevronRight, Coins, FlaskConical, Heart, HeartOff, Hand, ListChecks, Plus, Search, X } from 'lucide-react';
 import { getPokemon, normalizeDexSearch, typeLabels } from '@pokesim-evolution/data/pokedex';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -84,15 +86,17 @@ type SlotProps = {
   onDragEnter: () => void;
   onDragLeave: (event: DragEvent) => void;
   onDrop: (event: DragEvent) => void;
+  /** está em expedição */
+  away?: boolean;
 };
 
-function Slot({ pokemon, label, selected, picked, dimmed, moving, dragging, over, onActivate, onDragStart, onDragEnd, onDragEnter, onDragLeave, onDrop }: SlotProps) {
+function Slot({ pokemon, away, label, selected, picked, dimmed, moving, dragging, over, onActivate, onDragStart, onDragEnd, onDragEnter, onDragLeave, onDrop }: SlotProps) {
   const classes = ['pc-slot', pokemon && 'is-filled', selected && 'is-selected', picked && 'is-picked',
     dimmed && 'is-dimmed', moving && 'is-moving', dragging && 'is-dragging', over && 'is-over'].filter(Boolean).join(' ');
 
   return (
     <div role="button" tabIndex={0} className={classes} draggable={pokemon !== null}
-      aria-label={pokemon ? describePokemon(pokemon) : label} aria-pressed={pokemon ? selected || picked : undefined}
+      aria-label={pokemon ? `${describePokemon(pokemon)}${away ? ', em expedição' : ''}` : label} aria-pressed={pokemon ? selected || picked : undefined}
       onClick={onActivate}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onActivate(event); }
@@ -106,6 +110,7 @@ function Slot({ pokemon, label, selected, picked, dimmed, moving, dragging, over
       {pokemon && (
         <>
           <PokemonSprite pokemon={pokemon} />
+          {away && <Compass className="pc-slot-away" aria-hidden="true" />}
           <span className="pc-slot-level">Nv {pokemon.level}</span>
           <span className="pc-slot-marks"><PokemonMarks pokemon={pokemon} /></span>
         </>
@@ -249,11 +254,12 @@ export default function PcScreen({ state, change, onOpenPokedex }: Props) {
     setSelectedUid(null);
   }
 
-  function slotProps(place: Place, key: string): Pick<SlotProps, 'place' | 'pokemon' | 'selected' | 'picked' | 'dimmed' | 'moving' | 'dragging' | 'over' | 'onActivate' | 'onDragStart' | 'onDragEnd' | 'onDragEnter' | 'onDragLeave' | 'onDrop'> {
+  function slotProps(place: Place, key: string): Pick<SlotProps, 'place' | 'pokemon' | 'selected' | 'picked' | 'dimmed' | 'moving' | 'dragging' | 'over' | 'onActivate' | 'onDragStart' | 'onDragEnd' | 'onDragEnter' | 'onDragLeave' | 'onDrop' | 'away'> {
     const pokemon = getAt(collection, place);
     return {
       place,
       pokemon,
+      away: pokemon !== null && awayUids(state.progress).has(pokemon.uid),
       selected: pokemon !== null && pokemon.uid === selectedUid,
       picked: pokemon !== null && picked.has(pokemon.uid),
       dimmed: filtersActive && (pokemon === null || !matchesFilters(pokemon, filters)),

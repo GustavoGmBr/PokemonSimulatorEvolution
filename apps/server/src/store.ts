@@ -65,24 +65,54 @@ export function putKey(db: Db, key: string, value: string, now = new Date()): vo
   }
 
   const { version, saves } = parseSaves(value);
-  const upsert = db.prepare(`
+  const upsert = upsertStatement(db);
+  transaction(db, () => {
+    const keep = new Set(saves.map((entry) => entry.id as string));
+    for (const row of db.prepare('SELECT id FROM saves').all() as { id: string }[]) {
+      if (!keep.has(row.id)) db.prepare('DELETE FROM saves WHERE id = ?').run(row.id);
+    }
+    saves.forEach((entry, position) => writeEntry(upsert, entry, position, stamp));
+    writeVersion(db, version);
+  });
+}
+
+const upsertStatement = (db: Db) => db.prepare(`
     INSERT INTO saves (id, position, trainer, starter, mode, cycle, money, play_seconds, created_at, updated_at, data)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET position = excluded.position, trainer = excluded.trainer, starter = excluded.starter, mode = excluded.mode,
       cycle = excluded.cycle, money = excluded.money, play_seconds = excluded.play_seconds, created_at = excluded.created_at,
       updated_at = excluded.updated_at, data = excluded.data
     WHERE saves.data <> excluded.data OR saves.position <> excluded.position`);
+
+function writeEntry(upsert: ReturnType<typeof upsertStatement>, entry: SaveEntry, position: number, stamp: string): void {
+  const progress = isRecord(entry.progress) ? entry.progress : {};
+  upsert.run(entry.id as string, position, text(entry.trainer), text(entry.starter), text(progress.mode, 'normal'), count(progress.cycle), count(progress.money),
+    count(progress.playSeconds), typeof progress.createdAt === 'string' ? progress.createdAt : null, stamp, JSON.stringify(entry));
+}
+
+const writeVersion = (db: Db, version: number) =>
+  db.prepare("INSERT INTO meta (key, value) VALUES ('saves_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(version));
+
+/**
+ * Grava só o que uma janela mudou: `upsert` são as jornadas alteradas, `added` as que ela acabou de criar e `remove` as que o
+ * jogador excluiu nela. Jornadas que não vêm no pedido ficam como estão, e uma jornada já excluída (em outra janela) não volta.
+ */
+export function patchSaves(db: Db, body: unknown, now = new Date()): void {
+  if (!isRecord(body) || !Array.isArray(body.upsert) || !Array.isArray(body.added) || !Array.isArray(body.remove) ||
+      ![...body.added, ...body.remove].every((id) => typeof id === 'string')) throw new HttpError(400, 'Alteração de saves inválida.');
+  const { version, saves } = parseSaves(JSON.stringify({ version: body.version, saves: body.upsert }));
+  const added = new Set(body.added as string[]);
+  const upsert = upsertStatement(db);
+  const stamp = now.toISOString();
   transaction(db, () => {
-    const keep = new Set(saves.map((entry) => entry.id as string));
-    for (const row of db.prepare('SELECT id FROM saves').all() as { id: string }[]) {
-      if (!keep.has(row.id)) db.prepare('DELETE FROM saves WHERE id = ?').run(row.id);
+    for (const id of body.remove as string[]) db.prepare('DELETE FROM saves WHERE id = ?').run(id);
+    for (const entry of saves) {
+      const row = db.prepare('SELECT position FROM saves WHERE id = ?').get(entry.id as string) as { position: number } | undefined;
+      if (!row && !added.has(entry.id as string)) continue;
+      const next = row?.position ?? (db.prepare('SELECT COALESCE(MAX(position) + 1, 0) AS n FROM saves').get() as { n: number }).n;
+      writeEntry(upsert, entry, next, stamp);
     }
-    saves.forEach((entry, position) => {
-      const progress = isRecord(entry.progress) ? entry.progress : {};
-      upsert.run(entry.id as string, position, text(entry.trainer), text(entry.starter), text(progress.mode, 'normal'), count(progress.cycle), count(progress.money),
-        count(progress.playSeconds), typeof progress.createdAt === 'string' ? progress.createdAt : null, stamp, JSON.stringify(entry));
-    });
-    db.prepare("INSERT INTO meta (key, value) VALUES ('saves_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(version));
+    writeVersion(db, version);
   });
 }
 

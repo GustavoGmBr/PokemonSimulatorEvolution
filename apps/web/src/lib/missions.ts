@@ -6,6 +6,7 @@ import {
 } from './mission-goals';
 import { completedGenerations, spawnableSpecies, unlockedRegions, wildBadges } from './wild';
 import { hordeCharm } from './horde';
+import { towerUnlocked } from './tower-unlock';
 import { ivStars } from './ivs';
 import type { OwnedPokemon } from './pokemon-collection';
 
@@ -20,6 +21,7 @@ export function profileOf(game: GameState): Profile {
   return {
     progress: badges + completedGenerations(progress),
     charm: (progress.bag[hordeCharm] ?? 0) > 0,
+    tower: towerUnlocked(progress),
     pool: spawnableSpecies(badges, unlockedRegions(progress)).map(({ id, types, region }) => ({ id, types, region })),
   };
 }
@@ -65,14 +67,13 @@ export const recordCatch = (game: GameState, pokemon: OwnedPokemon): GameState =
 export function derivedOf(game: GameState): Derived {
   const types = new Set<string>();
   for (const id of game.progress.caughtSpecies) for (const type of getWildSpecies(id)?.types ?? []) types.add(type);
-  return { dex: game.progress.caughtSpecies.length, types: types.size };
+  return { dex: game.progress.caughtSpecies.length, types: types.size, tower: game.progress.tower?.record ?? 0 };
 }
 
 function give(game: GameState, reward: Reward, missions: MissionState): GameState {
   const bag = { ...game.progress.bag };
   for (const [name, quantity] of reward.items) bag[name] = Math.min(999, (bag[name] ?? 0) + quantity);
-  return { ...game, progress: { ...game.progress, bag, money: game.progress.money + reward.money,
-    casinoChips: game.progress.casinoChips + reward.chips, missions } };
+  return { ...game, progress: { ...game.progress, bag, money: game.progress.money + reward.money, missions } };
 }
 
 /** Resgata o prêmio de uma meta, ou o bônus de completar a faixa (`index` igual ao número de metas). */

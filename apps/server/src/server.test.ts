@@ -7,7 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import { createApp } from './app.ts';
 import { backupDatabase, listBackups } from './backup.ts';
 import { openDatabase, type Db } from './db.ts';
-import { KEY_PREFIX, SAVES_KEY, deleteKey, getState, putKey } from './store.ts';
+import { KEY_PREFIX, SAVES_KEY, deleteKey, getState, patchSaves, putKey } from './store.ts';
 
 const save = (id: string, extra: Record<string, unknown> = {}) => ({
   id, trainer: 'Ash', starter: 'bulbasaur', trainerSprite: 'x', gender: 'boy',
@@ -46,6 +46,18 @@ describe('banco', () => {
     assert.throws(() => putKey(db, SAVES_KEY, '{"version":1,"saves":[{"id":"x"},{"id":"x"}]}'));
     assert.throws(() => putKey(db, SAVES_KEY, 'nada'));
     assert.equal(JSON.parse(getState(db).storage[SAVES_KEY]!).saves.length, 2);
+  });
+
+  test('alteração parcial não apaga o que outra janela criou nem revive o que ela excluiu', () => {
+    const read = () => (JSON.parse(getState(db).storage[SAVES_KEY]!).saves as { id: string; trainer: string }[]).map((entry) => `${entry.id}:${entry.trainer}`);
+    patchSaves(db, { version: 1, upsert: [save('d')], added: ['d'], remove: [] });
+    patchSaves(db, { version: 1, upsert: [save('c', { trainer: 'Brock' })], added: [], remove: [] });
+    assert.deepEqual(read(), ['b:Misty', 'c:Brock', 'd:Ash']);
+    patchSaves(db, { version: 1, upsert: [], added: [], remove: ['d'] });
+    patchSaves(db, { version: 1, upsert: [save('d')], added: [], remove: [] });
+    assert.deepEqual(read(), ['b:Misty', 'c:Brock']);
+    assert.throws(() => patchSaves(db, { version: 1, upsert: 'x' }));
+    assert.deepEqual(read(), ['b:Misty', 'c:Brock']);
   });
 
   test('preferências por chave', () => {

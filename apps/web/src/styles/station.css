@@ -1,0 +1,35 @@
+/* Torre de Batalha e Estação de Expedição */
+.station { display: grid; gap: 1rem; }
+.station-picker { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); max-height: 26rem; overflow: auto; list-style: none; margin: 0; padding: .15rem; }
+.station-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  width: 100%;
+  padding: .4rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--card, var(--background));
+  text-align: left;
+  cursor: pointer;
+}
+.station-pick[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary) inset; }
+.station-pick:disabled { opacity: .45; cursor: not-allowed; }
+.station-pick .station-sprite { width: 2.5rem; height: 2.5rem; }
+.station-pick strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85rem; }
+.station-pick small { display: block; font-size: .72rem; color: var(--muted-foreground); }
+.station-marks { display: inline-flex; align-items: center; gap: .2rem; }
+.station-row { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.station-search { max-width: 18rem; }
+.station-list { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+.station-member { display: grid; justify-items: center; gap: .15rem; width: 8.5rem; padding: .5rem; border: 1px solid var(--border); border-radius: .65rem; text-align: center; font-size: .8rem; }
+.station-member .station-sprite { width: 3.5rem; height: 3.5rem; }
+.station-member progress { width: 100%; accent-color: #16a34a; }
+.station-member[data-down] { opacity: .5; }
+.station-member[data-rare="shiny"] { border-color: #ca8a04; box-shadow: 0 0 0 2px #ca8a04 inset; }
+.station-member[data-rare="shadow"] { border-color: #7c3aed; box-shadow: 0 0 0 2px #7c3aed inset; }
+.station-check { display: inline-flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: 600; }
+.station-meter { font-size: .9rem; font-weight: 700; }
+.station-menu-badge { display: inline-block; width: .6rem; height: .6rem; border-radius: 999px; background: #dc2626; }
+.pc-slot-away { position: absolute; left: .15rem; top: .15rem; width: .9rem; height: .9rem; color: var(--primary); }

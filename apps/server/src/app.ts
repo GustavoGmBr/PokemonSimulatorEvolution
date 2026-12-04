@@ -6,7 +6,7 @@ import { HttpError } from './errors.ts';
 import { readJson, resolveInside, sendFile, sendJson, sendText } from './http.ts';
 import { musicList, pngList, publicFolders } from './recursos.ts';
 import { backupDatabase, listBackups } from './backup.ts';
-import { deleteKey, getState, putKey, SAVES_KEY, validKey } from './store.ts';
+import { deleteKey, getState, patchSaves, putKey, SAVES_KEY, validKey } from './store.ts';
 
 export const APP_ID = 'pokesim-evolution';
 /** Os saves de uma jornada com muitos Pokémon passam de vários MB; 32 MB é folga de sobra. */
@@ -74,6 +74,12 @@ async function handle(o: AppOptions, req: IncomingMessage, res: ServerResponse):
 
 async function api(o: AppOptions, req: IncomingMessage, res: ServerResponse, method: string, pathname: string): Promise<void> {
   if (pathname === '/api/state' && method === 'GET') return sendJson(res, 200, getState(o.db));
+
+  if (pathname === '/api/saves' && method === 'POST') {
+    patchSaves(o.db, await readJson(req, MAX_STORAGE_BODY));
+    res.writeHead(204).end();
+    return;
+  }
 
   const item = /^\/api\/storage\/([^/]+)$/.exec(pathname);
   if (item) {

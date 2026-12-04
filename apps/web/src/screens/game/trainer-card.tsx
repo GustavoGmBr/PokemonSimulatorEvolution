@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, CalendarDays, CircleDollarSign, Clock, Coins, Crosshair, Medal, Skull, Pencil, Sparkles, Swords, Trophy, Users, type LucideIcon } from 'lucide-react';
+import { Award, BookOpen, CalendarDays, Castle, Clock, Coins, Crosshair, Medal, Skull, Pencil, Sparkles, Swords, Trophy, Users, type LucideIcon } from 'lucide-react';
 import { TrainerSpritePreview } from '@/components/sprite-preview';
 import { TrainerSpritePicker } from '@/screens/trainer-sprite-picker';
 import { pokedexTotal, totalBadges, type JourneyProgress, type JourneySave } from '@/lib/journey-saves';
@@ -28,19 +28,19 @@ function winRate({ wins, losses }: JourneyProgress['stats']) {
   return battles ? `${Math.round((wins / battles) * 100)}%` : '—';
 }
 
-/** Dinheiro e fichas do cassino, usados na barra superior e na Visão geral. */
+/** Dinheiro e Pontos de Batalha, usados na barra superior e na Visão geral. */
 export function Wallet({ progress, className = '' }: { progress: JourneyProgress; className?: string }) {
   return (
-    <ul className={`game-wallet ${className}`} aria-label="Dinheiro e fichas">
+    <ul className={`game-wallet ${className}`} aria-label="Dinheiro e Pontos de Batalha">
       <li title="Dinheiro">
         <Coins aria-hidden="true" />
         <span className="sr-only">Dinheiro: </span>
         <span>{formatMoney(progress.money)}</span>
       </li>
-      <li title="Fichas do cassino">
-        <CircleDollarSign aria-hidden="true" />
-        <span className="sr-only">Fichas do cassino: </span>
-        <span>{numbers.format(progress.casinoChips)}</span>
+      <li title="Pontos de Batalha">
+        <Award aria-hidden="true" />
+        <span className="sr-only">Pontos de Batalha: </span>
+        <span>{numbers.format(progress.tower?.points ?? 0)} PB</span>
       </li>
     </ul>
   );
@@ -119,6 +119,8 @@ export function TrainerCard({ save, onChangeSprite }: { save: JourneySave; onCha
             <Fact icon={Sparkles} label="Shinies encontrados" value={numbers.format(stats.shinies)} />
             <Fact icon={Users} label="Treinadores vencidos" value={numbers.format(stats.trainersDefeated)} />
             <Fact icon={Trophy} label="Títulos de torneio" value={numbers.format(stats.tournamentTitles)} />
+            <Fact icon={Castle} label="Torre de Batalha" value={`${numbers.format(progress.tower?.record ?? 0)} vitórias`}
+              hint={`recorde · sequência atual ${numbers.format(progress.tower?.run?.wins ?? 0)} · ${numbers.format(progress.tower?.total ?? 0)} PB ganhos`} />
           </dl>
         </section>
       </div>

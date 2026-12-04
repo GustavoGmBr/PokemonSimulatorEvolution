@@ -74,9 +74,14 @@ function train(game: GameState, pokemon: OwnedPokemon, item: string): OwnedPokem
   if (!species || (item !== 'rare-candy' && !Object.hasOwn(candies, item))) return 'Este item não pode ser usado fora de batalha.';
   const cap = levelCapOf(game.progress);
   if (pokemon.level >= cap) return 'Este Pokémon atingiu o nível máximo liberado.';
-  const exp = Math.min(expForLevel(species.growthRate, cap), item === 'rare-candy'
+  return grow(pokemon, species, cap, item === 'rare-candy'
     ? expForLevel(species.growthRate, pokemon.level + 1)
     : (pokemon.exp ?? expForLevel(species.growthRate, pokemon.level)) + candies[item]!);
+}
+
+/** Leva a experiência do Pokémon até `target` (sem passar do nível `cap`), aprendendo os golpes do caminho. */
+function grow(pokemon: OwnedPokemon, species: BattleSpecies, cap: number, target: number): OwnedPokemon {
+  const exp = Math.min(expForLevel(species.growthRate, cap), target);
   const level = levelForExp(species.growthRate, exp);
   const moves = [...(pokemon.moves ?? levelUpMoves(species, pokemon.level, battleMoves).map(({ name }) => name))];
   const pending = [...(pokemon.pendingMoves ?? [])];
@@ -86,6 +91,13 @@ function train(game: GameState, pokemon: OwnedPokemon, item: string): OwnedPokem
     (moves.length < 4 ? moves : pending).push(name);
   }
   return { ...pokemon, exp, level, moves, pendingMoves: pending };
+}
+
+/** Experiência ganha fora de batalha: quem já está no nível máximo liberado não muda. */
+export function addExperience(pokemon: OwnedPokemon, amount: number, cap: number): OwnedPokemon {
+  const species = getBattleSpecies(pokemon.species);
+  if (!species || amount <= 0 || pokemon.level >= cap) return pokemon;
+  return grow(pokemon, species, cap, (pokemon.exp ?? expForLevel(species.growthRate, pokemon.level)) + amount);
 }
 
 export function usePokemonItem(uid: string, action: { item: string } | Choice, now = Date.now()): GameUpdate {

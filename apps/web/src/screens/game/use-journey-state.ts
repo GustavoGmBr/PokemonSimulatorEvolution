@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import type { ChangeGame, GameState } from '@/lib/game-state';
+import { guardExpedition } from '@/lib/expedition-lock';
 import { deleteSave, saveGameState, type JourneySave } from '@/lib/journey-saves';
-import { getAt, locate } from '@/lib/pokemon-collection';
 
 /** Estado do jogo em andamento (coleção e progresso): muda na tela na hora e é gravado no save em seguida. */
 export function useJourneyState(save: JourneySave): [GameState, ChangeGame, boolean] {
@@ -13,7 +13,9 @@ export function useJourneyState(save: JourneySave): [GameState, ChangeGame, bool
 
   const change = useCallback<ChangeGame>((update) => {
     if (over.current) return 'O save foi apagado.';
-    const result = update(latest.current);
+    const updated = update(latest.current);
+    if (typeof updated === 'string') return updated;
+    const result = guardExpedition(latest.current, updated);
     if (typeof result === 'string') return result;
     // Morte permanente: sem nenhum Pokémon (a equipe só fica vazia nesse caso), o save é apagado em vez de gravado.
     if (result.progress.mode === 'permadeath' && result.collection.team.length === 0) {
@@ -22,15 +24,6 @@ export function useJourneyState(save: JourneySave): [GameState, ChangeGame, bool
       void deleteSave(saveId).catch(() => undefined);
       return null;
     }
-    const stake = latest.current.progress.casinoRound?.stake.uid;
-    if (stake && result.progress.casinoRound) {
-      const place = locate(result.collection, stake);
-      const pokemon = place && getAt(result.collection, place);
-      if (!pokemon || pokemon.favorite || (place.kind === 'team' && result.collection.team.length === 1)) {
-        return 'Termine a rodada do cassino antes de proteger ou remover o Pokémon apostado.';
-      }
-    }
-
     latest.current = result;
     setState(result);
     void saveGameState(saveId, result).catch(() => undefined);

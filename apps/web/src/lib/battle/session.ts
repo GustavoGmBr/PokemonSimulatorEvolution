@@ -23,6 +23,7 @@ import { recordDefeat, recordSimple } from '../missions';
 import { earn } from '../rewards';
 import { amuletCoinOf, withAmuletCoin } from '../charms';
 import { formOf } from '../training';
+import { awayUids } from '../expedition-lock';
 import type { MoveSlot, Species } from './types';
 
 export const battleContext: BattleContext = {
@@ -286,11 +287,9 @@ export function settleBattle(game: GameState, battle: BattleState, bag: Bag, enc
     boxes: game.collection.boxes.map((box) => ({ ...box, slots: box.slots.map((slot) => (slot ? patch(slot) : slot)) })),
   };
   // Morte permanente: quem ainda estiver desmaiado no fim da luta (mesmo que ela tenha sido uma fuga) é apagado.
-  // O Pokémon apostado no cassino fica de fora: a rodada precisa terminar antes de ele sair da coleção.
   const permadeath = game.progress.mode === 'permadeath';
-  const staked = game.progress.casinoRound?.stake.uid;
-  const dead = permadeath ? battle.player.team.filter((c) => c.ref && c.hp <= 0 && c.ref !== staked) : [];
-  if (dead.length > 0) collection = loseDefeated(collection, dead.map((c) => c.ref));
+  const dead = permadeath ? battle.player.team.filter((c) => c.ref && c.hp <= 0) : [];
+  if (dead.length > 0) collection = loseDefeated(collection, dead.map((c) => c.ref), awayUids(game.progress));
   const foe = activeOf(battle, 'foe');
   const hordeCaught = battle.horde ? battle.foe.team.filter((c) => c.caught) : [];
   const hordeDefeated = battle.horde ? battle.foe.team.filter((c) => !c.caught && c.hp <= 0) : [];

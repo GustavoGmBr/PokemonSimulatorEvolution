@@ -64,6 +64,39 @@ test('com servidor lê do banco e envia cada alteração', async () => {
   assert.ok(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('pokesim-evolution%3Ab')));
 });
 
+test('não descarta a gravação depois de muitas falhas', async () => {
+  fakeLocalStorage();
+  const calls = fakeServer();
+  const { initGameStorage, gameStorage, saveFailing, setRetryDelay } = await fresh();
+  await initGameStorage();
+  setRetryDelay(1);
+  let offline = 8;
+  const online = globalThis.fetch;
+  globalThis.fetch = (async (input: string, init?: RequestInit) => {
+    if (offline > 0) { offline -= 1; throw new Error('offline'); }
+    return online(input, init);
+  }) as typeof fetch;
+  gameStorage.writeSaves('{"version":1,"saves":[{"id":"a","n":1}]}', { changed: ['a'], added: ['a'], removed: [] });
+  assert.equal(saveFailing(), false);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(saveFailing(), true);
+  gameStorage.writeSaves('{"version":1,"saves":[{"id":"a","n":2}]}', { changed: ['a'], added: [], removed: [] });
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(saveFailing(), false);
+  const sent = JSON.parse(calls.filter((c) => c.url === '/api/saves').at(-1)!.body!);
+  assert.deepEqual(sent, { version: 1, upsert: [{ id: 'a', n: 2 }], added: ['a'], remove: [] });
+});
+
+test('envia só as jornadas que esta janela mudou', async () => {
+  fakeLocalStorage();
+  const calls = fakeServer({ storage: { 'pokesim-evolution:journey-saves': '{"version":1,"saves":[{"id":"a"},{"id":"b"}]}' } });
+  const { initGameStorage, gameStorage } = await fresh();
+  await initGameStorage();
+  gameStorage.writeSaves('{"version":1,"saves":[{"id":"a","n":1},{"id":"b"}]}', { changed: ['a'], added: [], removed: [] });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(JSON.parse(calls.find((c) => c.url === '/api/saves')!.body!).upsert, [{ id: 'a', n: 1 }]);
+});
+
 test('envia uma única vez o que o navegador já guardava', async () => {
   const local = fakeLocalStorage({ 'pokesim-evolution:journey-saves': '{"version":1,"saves":[]}', 'pokesim-evolution:settings': '{}', outra: '1' });
   const calls = fakeServer();
