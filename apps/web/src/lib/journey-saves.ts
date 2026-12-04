@@ -5,6 +5,7 @@ import { readMarket, type MarketStock } from './market';
 import { CHIP_VALUE, legacyChips } from './casino-conversion.ts';
 import { readTower, type TowerState } from './tower-save';
 import { readExpedition, type ExpeditionState } from './expedition-save';
+import { readResearch, type Research } from './research';
 import { readMissionState, type MissionState } from './mission-goals';
 import { gameStorage } from './game-storage.ts';
 
@@ -66,6 +67,7 @@ export type JourneyProgress = {
   challenges: ChallengeProgress;
   missions?: MissionState;
   lineups?: { id: string; name: string; uids: string[] }[];
+  research?: Research;
 };
 export type ImportedJourney = JourneyDraft & { progress?: JourneyProgress; collection?: Collection; wild?: WildBoard | null; mode?: GameMode };
 export type JourneySave = JourneyDraft & { id: string; progress: JourneyProgress; collection: Collection; wild: WildBoard | null };
@@ -146,6 +148,7 @@ function readProgress(value: unknown, starter: Starter): JourneyProgress {
   const notice = readCount(value.casinoNotice, 0) + refund;
   const tower = readTower(value.tower);
   const expedition = readExpedition(value.expedition);
+  const research = readResearch(value.research, isRecord(value.expedition) ? value.expedition.research : undefined);
 
   return {
     mode: value.mode === 'permadeath' ? 'permadeath' : 'normal',
@@ -155,6 +158,8 @@ function readProgress(value: unknown, starter: Starter): JourneyProgress {
     ...(notice > 0 ? { casinoNotice: notice } : {}),
     ...(tower ? { tower } : {}),
     ...(expedition ? { expedition } : {}),
+    // As pesquisas saíram das Expedições: as compradas antes continuam valendo.
+    ...(research ? { research } : {}),
     bag: readBag(value.bag),
     badges: Math.min(readCount(value.badges, base.badges), totalBadges),
     caughtSpecies: species,
@@ -266,6 +271,7 @@ export function restartJourney(state: { progress: JourneyProgress }, starter: St
       // A Torre guarda os PB e o recorde (a corrida acaba); a Estação de Expedição continua como estava.
       ...(progress.tower ? { tower: { points: progress.tower.points, total: progress.tower.total, record: progress.tower.record } } : {}),
       ...(progress.expedition ? { expedition: progress.expedition } : {}),
+      ...(progress.research ? { research: progress.research } : {}),
     },
     collection: newCollection(starterSpeciesIds[starter]),
     wild: null,

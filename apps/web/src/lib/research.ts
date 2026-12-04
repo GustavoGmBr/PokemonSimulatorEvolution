@@ -1,0 +1,159 @@
+// Pesquisas: bônus permanentes comprados com dinheiro, separados por tipo. Cada pesquisa tem níveis liberados, que só
+// pedem dinheiro, e níveis extras travados por um desafio da jornada.
+import challenges from '@pokesim-evolution/data/challenges';
+import type { GameState, GameUpdate } from './game-state';
+import type { JourneyProgress } from './journey-saves';
+import { statKeys, maxIv, type Ivs, type Random } from './ivs';
+
+export const researchTypes = [
+  { id: 'batalha', name: 'Batalha' },
+  { id: 'captura', name: 'Captura' },
+  { id: 'coleta', name: 'Coleta' },
+  { id: 'expedicao', name: 'Expedição' },
+] as const;
+export type ResearchType = (typeof researchTypes)[number]['id'];
+
+// ---------- desafios que destravam os níveis extras ----------
+
+type Progress = Pick<JourneyProgress, 'badges' | 'cycle' | 'challenges' | 'stats' | 'caughtSpecies' | 'missions' | 'tower'>;
+const kantoChampion = challenges.regions.flatMap(({ circuits }) => circuits).find(({ id }) => id === 'kanto')!.champion.slug;
+const lifetime = (progress: Progress, id: string) => progress.missions?.lifetime.counts[id] ?? 0;
+
+const counters = {
+  wins: { value: (p: Progress) => p.stats.wins, text: (n: number) => `Vença ${n} batalhas` },
+  defeat: { value: (p: Progress) => lifetime(p, 'defeat'), text: (n: number) => `Derrote ${n} Pokémon selvagens` },
+  captures: { value: (p: Progress) => p.stats.captures, text: (n: number) => `Capture ${n} Pokémon` },
+  trainers: { value: (p: Progress) => p.stats.trainersDefeated, text: (n: number) => `Vença ${n} treinadores` },
+  badges: { value: (p: Progress) => (p.cycle > 0 ? 8 : p.badges), text: (n: number) => `Conquiste ${n} insígnias` },
+  champion: { value: (p: Progress) => Number(p.cycle > 0 || p.challenges.defeated.includes(kantoChampion)), text: () => 'Vença o campeão de Kanto' },
+  dex: { value: (p: Progress) => p.caughtSpecies.length, text: (n: number) => `Registre ${n} espécies na Pokédex` },
+  cups: { value: (p: Progress) => p.stats.tournamentTitles, text: (n: number) => `Vença ${n} torneios` },
+  bosses: { value: (p: Progress) => lifetime(p, 'boss'), text: (n: number) => `Derrote ${n} chefes` },
+  hordes: { value: (p: Progress) => lifetime(p, 'horde'), text: (n: number) => `Vença ${n} hordas` },
+  tower: { value: (p: Progress) => p.tower?.record ?? 0, text: (n: number) => `Faça ${n} vitórias seguidas na Torre` },
+} as const;
+export type Challenge = readonly [counter: keyof typeof counters, target: number];
+
+export const challengeText = ([counter, target]: Challenge) => counters[counter].text(target);
+export const challengeValue = (progress: Progress, [counter, target]: Challenge) => Math.min(target, counters[counter].value(progress));
+export const challengeDone = (progress: Progress, challenge: Challenge) => challengeValue(progress, challenge) >= challenge[1];
+
+// ---------- as pesquisas ----------
+
+type Definition = {
+  id: string; type: ResearchType; name: string; description: string;
+  /** o bônus no nível dado, em texto */
+  bonus: (level: number) => string;
+  /** preço de cada nível liberado */
+  costs: readonly number[];
+  /** níveis extras: preço e o desafio que destrava */
+  extra: readonly (readonly [cost: number, challenge: Challenge])[];
+};
+
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+export const trainingXp = [0, 5000, 10000, 15000, 20000, 25000] as const;
+export const xpPerLevel = 0.05;
+export const moneyPerLevel = 0.05;
+export const rarePerLevel = 0.1;
+export const dropPerLevel = 0.04;
+export const masteryPerLevel = 0.07;
+export const treasurePerLevel = 0.02;
+
+export const researches = [
+  { id: 'xp', type: 'batalha', name: 'Estudo de combate', description: 'Mais XP nas batalhas (soma com o Ovo da Sorte).',
+    bonus: (n) => `+${percent(n * xpPerLevel)} de XP`, costs: [5000, 10000, 20000, 35000, 60000],
+    extra: [[90000, ['wins', 50]], [130000, ['defeat', 150]], [180000, ['badges', 8]], [250000, ['champion', 1]], [350000, ['wins', 500]]] },
+  { id: 'money', type: 'batalha', name: 'Patrocínio', description: 'Mais dinheiro nas batalhas e nas expedições (soma com o Amuleto Moeda).',
+    bonus: (n) => `+${percent(n * moneyPerLevel)} de dinheiro`, costs: [8000, 16000, 30000, 50000, 80000],
+    extra: [[120000, ['trainers', 25]], [170000, ['badges', 5]], [240000, ['cups', 3]], [320000, ['champion', 1]], [450000, ['trainers', 150]]] },
+  { id: 'shiny', type: 'captura', name: 'Pesquisa brilhante', description: 'Aumenta a chance de brilhante nos selvagens, nas hordas e nas expedições.',
+    bonus: (n) => `+${percent(n * rarePerLevel)} na chance de brilhante`, costs: [25000, 45000, 70000, 110000, 160000],
+    extra: [[230000, ['captures', 100]], [320000, ['dex', 100]], [430000, ['champion', 1]], [580000, ['dex', 250]], [800000, ['captures', 750]]] },
+  { id: 'shadow', type: 'captura', name: 'Pesquisa das sombras', description: 'Aumenta a chance de Shadow nos selvagens, nas hordas e nas expedições.',
+    bonus: (n) => `+${percent(n * rarePerLevel)} na chance de Shadow`, costs: [25000, 45000, 70000, 110000, 160000],
+    extra: [[230000, ['defeat', 300]], [320000, ['badges', 8]], [430000, ['bosses', 10]], [580000, ['champion', 1]], [800000, ['tower', 35]]] },
+  { id: 'genetics', type: 'captura', name: 'Genética', description: 'Selvagens e Pokémon de expedição nascem com IVs melhores: sobe o menor valor possível de cada atributo.',
+    bonus: (n) => (n ? `nenhum IV abaixo de ${n}` : 'IVs de 0 a 31'), costs: [20000, 40000, 65000, 100000, 150000],
+    extra: [[220000, ['captures', 150]], [300000, ['badges', 6]], [420000, ['champion', 1]], [580000, ['dex', 200]], [800000, ['defeat', 1000]]] },
+  { id: 'drops', type: 'coleta', name: 'Coletor de campo', description: 'Selvagens derrotados podem deixar Poké Bolas, itens de cura ou doces de XP. Níveis altos trazem itens melhores.',
+    bonus: (n) => `${percent(n * dropPerLevel)} de chance de item por selvagem`, costs: [5000, 12000, 22000, 38000, 60000],
+    extra: [[90000, ['defeat', 100]], [130000, ['badges', 4]], [190000, ['hordes', 10]], [270000, ['champion', 1]], [380000, ['defeat', 750]]] },
+  { id: 'mastery', type: 'expedicao', name: 'Domínio de expedição', description: 'Mais saque em todas as expedições.',
+    bonus: (n) => `+${percent(n * masteryPerLevel)} de saque`, costs: [20000, 40000, 80000, 160000, 320000],
+    extra: [[450000, ['badges', 8]], [600000, ['champion', 1]], [800000, ['wins', 500]]] },
+  { id: 'treasure', type: 'expedicao', name: 'Faro para tesouros', description: 'Mais chance do prêmio raro das expedições (exceto Master Bola).',
+    bonus: (n) => `+${Math.round(n * treasurePerLevel * 100)} pontos na chance do raro`, costs: [50000, 150000, 400000],
+    extra: [[600000, ['champion', 1]], [900000, ['dex', 200]]] },
+  { id: 'training', type: 'expedicao', name: 'Treino de campo', description: 'O grupo ganha XP durante a expedição, dividido entre os membros.',
+    bonus: (n) => `${trainingXp[n as 0]!.toLocaleString('pt-BR')} XP a cada 10 minutos`, costs: [30000, 90000, 250000],
+    extra: [[450000, ['champion', 1]], [700000, ['wins', 750]]] },
+] as const satisfies readonly Definition[];
+
+export type ResearchId = (typeof researches)[number]['id'];
+export type Research = Partial<Record<ResearchId, number>>;
+
+export const getResearch = (id: ResearchId): Definition => researches.find((entry) => entry.id === id)!;
+export const maxLevelOf = (research: Definition) => research.costs.length + research.extra.length;
+export const researchLevel = (progress: { research?: Research }, id: ResearchId) => progress.research?.[id] ?? 0;
+
+/** O próximo nível: preço e, nos extras, o desafio. `null` quando a pesquisa está completa. */
+export function nextLevel(research: Definition, level: number): { cost: number; challenge?: Challenge } | null {
+  if (level < research.costs.length) return { cost: research.costs[level]! };
+  const extra = research.extra[level - research.costs.length];
+  return extra ? { cost: extra[0], challenge: extra[1] } : null;
+}
+
+export function buyResearch(id: ResearchId): GameUpdate {
+  return (state: GameState) => {
+    const research = researches.find((entry) => entry.id === id);
+    if (!research) return 'Pesquisa indisponível.';
+    const level = researchLevel(state.progress, id);
+    const next = nextLevel(research, level);
+    if (!next) return 'Pesquisa completa.';
+    if (next.challenge && !challengeDone(state.progress, next.challenge)) return `Nível travado. ${challengeText(next.challenge)}.`;
+    if (state.progress.money < next.cost) return 'Dinheiro insuficiente.';
+    return { ...state, progress: { ...state.progress, money: state.progress.money - next.cost, research: { ...state.progress.research, [id]: level + 1 } } };
+  };
+}
+
+/** Leitura do save. `legacy` são as três pesquisas que ficavam dentro das Expedições. */
+export function readResearch(value: unknown, legacy?: unknown): Research | undefined {
+  const record = (input: unknown) => (typeof input === 'object' && input !== null && !Array.isArray(input) ? input as Record<string, unknown> : {});
+  const raw = { ...record(legacy), ...record(value) };
+  const result: Research = {};
+  for (const research of researches) {
+    const level = raw[research.id];
+    if (typeof level === 'number' && Number.isSafeInteger(level) && level > 0) result[research.id] = Math.min(maxLevelOf(research), level);
+  }
+  return Object.keys(result).length ? result : undefined;
+}
+
+// ---------- efeitos ----------
+
+type Owner = { research?: Research };
+export const researchXpMultiplier = (progress: Owner) => 1 + xpPerLevel * researchLevel(progress, 'xp');
+export const researchMoneyMultiplier = (progress: Owner) => 1 + moneyPerLevel * researchLevel(progress, 'money');
+export const researchShinyMultiplier = (progress: Owner) => 1 + rarePerLevel * researchLevel(progress, 'shiny');
+export const researchShadowMultiplier = (progress: Owner) => 1 + rarePerLevel * researchLevel(progress, 'shadow');
+
+/** Genética: leva os IVs sorteados de 0–31 para `mínimo`–31 (31 continua 31). */
+export function raiseIvs(ivs: Ivs, minimum: number): Ivs {
+  if (minimum <= 0) return ivs;
+  return Object.fromEntries(statKeys.map((key) => [key, minimum + Math.floor((ivs[key] * (maxIv + 1 - minimum)) / (maxIv + 1))])) as Ivs;
+}
+
+/** Itens que o Coletor pode achar, por categoria, com o nível da pesquisa a partir do qual aparecem. */
+export const dropPool: readonly (readonly (readonly [item: string, level: number])[])[] = [
+  [['poke-ball', 1], ['great-ball', 4], ['ultra-ball', 7]],
+  [['potion', 1], ['super-potion', 4], ['revive', 4], ['hyper-potion', 7], ['max-revive', 10]],
+  [['exp-candy-p', 1], ['exp-candy-m', 4], ['exp-candy-g', 7], ['exp-candy-gg', 10]],
+];
+
+/** Sorteia o item (ou nenhum) deixado por um selvagem derrotado. Dentro da categoria, os itens melhores são mais raros. */
+export function rollDrop(level: number, random: Random): string | null {
+  if (level <= 0 || random() >= level * dropPerLevel) return null;
+  const category = dropPool[Math.floor(random() * dropPool.length)]!.filter(([, from]) => level >= from);
+  const weights = category.map(([, from]) => (from >= 10 ? 1 : from >= 7 ? 2 : from >= 4 ? 4 : 8));
+  let at = random() * weights.reduce((sum, weight) => sum + weight, 0);
+  return category.find((_, index) => (at -= weights[index]!) < 0)?.[0] ?? category[0]![0];
+}

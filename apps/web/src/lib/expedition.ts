@@ -8,18 +8,19 @@ import { capture, type GameState, type GameUpdate } from './game-state';
 import { ivStars, maxIv, perfectIvs, rollIvs, statKeys, type IvStars, type Ivs, type Random } from './ivs';
 import { boxPokemon, createPokemon, updatePokemon, type OwnedPokemon } from './pokemon-collection';
 import { teamCombatants } from './battle/session';
+import { masteryPerLevel, raiseIvs, researchLevel, researchMoneyMultiplier, researchShadowMultiplier, researchShinyMultiplier, trainingXp, treasurePerLevel, type Research } from './research';
 import { addExperience, formOf, itemName } from './training';
 import { completedGenerations, extraShadowOf, extraShinyOf, levelCapOf, shadowChance, shinyChance, unlockedRegions, wildBadges } from './wild';
 import { rollsShadow, rollsShiny } from './charm-rules';
 import { itemLimit } from './shop';
 import { awayUids } from './expedition-lock';
 import {
-  destinations, emptyExpedition, expeditionOf, getDestination, researches, trainingXp,
-  type ActiveExpedition, type Destination, type ExpeditionState, type Loot, type Research, type ResearchId, type Stacks,
+  destinations, emptyExpedition, expeditionOf, getDestination,
+  type ActiveExpedition, type Destination, type ExpeditionState, type Loot, type Stacks,
 } from './expedition-save';
 
-export { awayUids, destinations, emptyExpedition, expeditionOf, getDestination, researches };
-export type { ActiveExpedition, Destination, ExpeditionState, Loot, Research, ResearchId };
+export { awayUids, destinations, emptyExpedition, expeditionOf, getDestination };
+export type { ActiveExpedition, Destination, ExpeditionState, Loot };
 
 export const expeditionBadges = 1;
 /** Quanto vale, em ₽, um item que não coube na mochila e não tem preço de loja. */
@@ -125,8 +126,8 @@ const draw = <T,>(list: readonly T[], random: Random) => list[Math.floor(random(
 const resolve = (item: string, random: Random): string => item === 'essence' ? draw(essenceItems, random) : item === 'stone' ? draw(stoneItems, random) : item;
 
 export const catchChance = (minutes: number) => minutes <= 15 ? 0.1 : minutes <= 25 ? 0.18 : minutes <= 35 ? 0.25 : minutes <= 50 ? 0.35 : 0.45;
-export const rareChance = (destination: Destination, research: Research) =>
-  destination.rare.chance + (destination.rare.item === 'master-ball' ? 0 : research.treasure * 0.02);
+export const rareChance = (destination: Destination, progress: { research?: Research }) =>
+  destination.rare.chance + (destination.rare.item === 'master-ball' ? 0 : researchLevel(progress, 'treasure') * treasurePerLevel);
 export const catchSlots = (progress: Progress, destination: Destination) => regionBonus(progress).catches * (destination.doubleCatch ? 2 : 1);
 const resultRolls = (percent: number) => percent >= 200 ? 5 : percent >= 150 ? 2 : 0;
 
@@ -157,9 +158,9 @@ function rollPokemon(progress: Progress, destination: Destination, hard: boolean
     if (!pool.length) continue;
     const species = draw(pool, random).id;
     // Brilhante e Shadow só nos destinos que os liberam.
-    const shadow = !!destination.shadow && rollsShadow(random, shadowChance, shadowExtra(species) + resultRolls(percent));
-    const shiny = !!destination.shiny && rollsShiny(random, shinyChance, shinyExtra(species) + resultRolls(percent));
-    const ivs = shadow ? perfectIvs() : rollIvsAtLeast(Math.min(4, bonus.ivStars + (hard ? 1 : 0)), random);
+    const shadow = !!destination.shadow && rollsShadow(random, shadowChance * researchShadowMultiplier(progress), shadowExtra(species) + resultRolls(percent));
+    const shiny = !!destination.shiny && rollsShiny(random, shinyChance * researchShinyMultiplier(progress), shinyExtra(species) + resultRolls(percent));
+    const ivs = shadow ? perfectIvs() : raiseIvs(rollIvsAtLeast(Math.min(4, bonus.ivStars + (hard ? 1 : 0)), random), researchLevel(progress, 'genetics'));
     const level = Math.max(1, Math.floor(cap * (0.5 + random() * 0.2)));
     found.push(createPokemon(species, { level, shiny, shadow, ivs, ball: 'poke-ball' }));
   }
@@ -168,9 +169,8 @@ function rollPokemon(progress: Progress, destination: Destination, hard: boolean
 
 /** Sorteia, já na partida, tudo o que o grupo vai trazer. */
 export function rollLoot(progress: Progress, destination: Destination, hard: boolean, percent: number, random: Random = Math.random): Loot {
-  const research = expeditionOf(progress).research;
   const bonus = regionBonus(progress);
-  const factor = bonus.multiplier * (percent / 100) * (1 + 0.07 * research.mastery);
+  const factor = bonus.multiplier * (percent / 100) * (1 + masteryPerLevel * researchLevel(progress, 'mastery'));
   const items = new Map<string, number>();
   const add = (item: string, quantity: number) => {
     for (let unit = 0; unit < quantity; unit += 1) {
@@ -181,13 +181,13 @@ export function rollLoot(progress: Progress, destination: Destination, hard: boo
   const common: Stacks = hard ? [[destination.items[0]![0], destination.items[0]![1] * 2]] : destination.items;
   for (const [item, quantity] of common) add(item, Math.max(1, Math.round(quantity * factor)));
   let rare: string | null = null;
-  if (random() < rareChance(destination, research)) {
+  if (random() < rareChance(destination, progress)) {
     rare = resolve(destination.rare.item, random);
     items.set(rare, (items.get(rare) ?? 0) + destination.rare.quantity);
   }
   return {
-    percent, money: Math.round(destination.money * factor), items: [...items], rare,
-    xp: Math.round(trainingXp[research.training as 0 | 1 | 2 | 3] * (destination.minutes / 10)),
+    percent, money: Math.round(destination.money * factor * researchMoneyMultiplier(progress)), items: [...items], rare,
+    xp: Math.round(trainingXp[researchLevel(progress, 'training') as 0]! * (destination.minutes / 10)),
     pokemon: rollPokemon(progress, destination, hard, percent, random),
   };
 }
@@ -284,19 +284,5 @@ export const receiveWaiting: GameUpdate = (state) => {
   const { state: filled, entered, left } = admit(state, expedition.waiting);
   return entered.length ? withExpedition(filled, { ...expedition, waiting: left }) : 'O PC continua cheio.';
 };
-
-export function buyResearch(id: ResearchId): GameUpdate {
-  return (state) => {
-    const research = researches.find((entry) => entry.id === id);
-    if (!research || !expeditionUnlocked(state.progress)) return 'Pesquisa indisponível.';
-    const expedition = expeditionOf(state.progress);
-    const level = expedition.research[id];
-    const cost = research.costs[level];
-    if (cost === undefined) return 'Pesquisa completa.';
-    if (state.progress.money < cost) return 'Dinheiro insuficiente.';
-    return { ...state, progress: { ...state.progress, money: state.progress.money - cost,
-      expedition: { ...expedition, research: { ...expedition.research, [id]: level + 1 } } } };
-  };
-}
 
 export const lootText = (items: readonly (readonly [string, number])[]) => items.map(([item, quantity]) => `${quantity}× ${itemName(item)}`).join(', ');

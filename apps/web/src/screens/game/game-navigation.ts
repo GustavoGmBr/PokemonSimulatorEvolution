@@ -1,5 +1,5 @@
 import {
-  Backpack, BookOpen, CircleHelp, Coins, Castle, Compass, Crosshair, HeartPulse, House, IdCard, ListChecks, Map, Medal, Monitor,
+  Backpack, BookOpen, CircleHelp, Coins, Castle, Compass, FlaskConical, Crosshair, HeartPulse, House, IdCard, ListChecks, Map, Medal, Monitor,
   PawPrint, Search, Settings2, ShoppingBag, Skull, Store, Swords, Trophy, Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,6 +30,7 @@ const defaultAreas = [
   { id: 'mercado', label: 'Mercado', key: 'R', icon: Store, description: 'Compre Pokémon prontos e venda os da sua coleção.' },
   { id: 'torre', label: 'Torre de Batalha', key: 'J', icon: Castle, description: 'Encare lutas niveladas em sequência e ganhe Pontos de Batalha.' },
   { id: 'expedicoes', label: 'Expedições', key: 'Z', icon: Map, description: 'Envie Pokémon do PC em busca de dinheiro, itens e novos Pokémon.' },
+  { id: 'pesquisas', label: 'Pesquisas', key: '6', icon: FlaskConical, description: 'Compre bônus permanentes e destrave níveis extras com desafios.' },
   { id: 'opcoes', label: 'Opções', key: ',', icon: Settings2, description: 'Ajuste a apresentação e o modo de exibição do jogo.' },
   { id: 'treinador', label: 'Treinador', key: 'U', icon: IdCard, description: 'Consulte o cartão de informações do seu treinador.' },
   { id: 'missoes', label: 'Missões', key: 'M', icon: ListChecks, description: 'Acompanhe seus objetivos e recompensas.' },
@@ -50,7 +51,7 @@ type Section = { id: string; label: string; icon: LucideIcon; areas: readonly Ga
 // Menu lateral: cada seção abre um submenu com suas áreas. "perfil" fica no rodapé, com a foto do treinador.
 export const menuSections = [
   { id: 'batalhas', label: 'Batalhas', icon: Swords, areas: ['treinadores', 'ginasios', 'selvagens', 'torneios', 'chefes', 'torre'] },
-  { id: 'pokemons', label: 'Pokémons', icon: PawPrint, areas: ['pokedex', 'equipe', 'equipes', 'pc', 'centro-pokemon', 'expedicoes'] },
+  { id: 'pokemons', label: 'Pokémons', icon: PawPrint, areas: ['pokedex', 'equipe', 'equipes', 'pc', 'centro-pokemon', 'expedicoes', 'pesquisas'] },
   { id: 'comercio', label: 'Comércio', icon: Coins, areas: ['mochila', 'loja', 'mercado'] },
   { id: 'perfil', label: 'Perfil', icon: IdCard, areas: ['opcoes', 'treinador', 'missoes'] },
 ] as const satisfies readonly Section[];

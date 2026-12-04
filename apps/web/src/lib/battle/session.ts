@@ -22,6 +22,9 @@ import { statsOf } from './pokemon';
 import { recordDefeat, recordSimple } from '../missions';
 import { earn } from '../rewards';
 import { amuletCoinOf, withAmuletCoin } from '../charms';
+import { researchLevel, researchMoneyMultiplier, rollDrop } from '../research';
+import { seededRandom } from '../ivs';
+import { itemLimit } from '../shop';
 import { battleFormsOf, formOf, speciesBattleForms } from '../training';
 import { availableForms, revert, type BattleForm } from './transform';
 import { awayUids } from '../expedition-lock';
@@ -279,6 +282,8 @@ export interface BattleOutcome {
   /** Morte permanente: nomes dos Pokémon derrotados que foram apagados. */
   lost: string[];
   fainted: string[];
+  /** itens deixados pelos selvagens (Pesquisa de Coleta) */
+  drops: [item: string, quantity: number][];
   /** Morte permanente: não sobrou nenhum Pokémon, então o save será apagado. */
   gameOver: boolean;
 }
@@ -333,9 +338,20 @@ export function settleBattle(game: GameState, battle: BattleState, bag: Bag, enc
   const combatMoney = result === 'win'
     ? (encounterId === null ? opponentReward : battle.horde ? hordeDefeated.reduce((sum, c) => sum + wildReward(c.level), 0) : wildReward(foe.level))
     : 0;
-  const money = withAmuletCoin(combatMoney, amuletCoinOf(game.progress));
+  const money = withAmuletCoin(combatMoney, amuletCoinOf(game.progress) * researchMoneyMultiplier(game.progress));
+  // Coletor de campo: itens deixados pelos selvagens derrotados. O sorteio é fixo por encontro, para o resumo e o save conferirem.
+  const drops = new Map<string, number>();
+  const finalBag: Bag = { ...bag };
+  if (encounterId && result === 'win') {
+    (battle.horde ? hordeDefeated : [foe]).forEach((member, index) => {
+      const item = rollDrop(researchLevel(game.progress, 'drops'), seededRandom(`${encounterId}:${index}:${member.speciesId}:${member.level}`));
+      if (!item || (finalBag[item] ?? 0) >= itemLimit(item)) return;
+      finalBag[item] = (finalBag[item] ?? 0) + 1;
+      drops.set(item, (drops.get(item) ?? 0) + 1);
+    });
+  }
   const progress = {
-    ...game.progress, bag,
+    ...game.progress, bag: finalBag,
     money: game.progress.money + money,
     stats: {
       ...game.progress.stats,
@@ -374,7 +390,7 @@ export function settleBattle(game: GameState, battle: BattleState, bag: Bag, enc
   const levels = saveExperience ? battle.player.team.filter((c) => c.ref && !c.capped && c.level > (before.get(c.ref) ?? c.level)).map((c) => ({ name: c.name, level: c.level })) : [];
   const gameOver = permadeath && pokemonCount(state.collection) === 0;
   const fainted = battle.player.team.filter((c) => c.ref && c.hp <= 0).map((c) => c.name);
-  return { state, outcome: { result, money, caught, caughtAll, levels, problem, lost: dead.map((c) => c.name), fainted, gameOver } };
+  return { state, outcome: { result, money, caught, caughtAll, levels, problem, lost: dead.map((c) => c.name), fainted, gameOver, drops: [...drops] } };
 }
 
 // ---------- Captura direta (sem batalha) ----------

@@ -5,6 +5,7 @@ import challenges from '@pokesim-evolution/data/challenges';
 import { createUid } from './pokemon-collection';
 import { hordeMaxSize, hordeMinSize, hordeSize, type HordeOdds } from './horde';
 import { bonusGenerations, completedDexRegions, rollsShadow, rollsShiny, shadowChance, shadowExtraRolls, shadowProbability, shinyExtraRolls, shinyProbability } from './charm-rules';
+import { raiseIvs, researchLevel, researchShadowMultiplier, researchShinyMultiplier, type Research } from './research';
 import { perfectChance, perfectIvs, readIvs, rollIvs, starThresholds, type Ivs } from './ivs';
 
 /** Quantos Pokémon aparecem ao todo em cada mapa, e quantos podem estar soltos ao mesmo tempo. */
@@ -63,7 +64,12 @@ export type Random = () => number;
 export type ExtraShiny = (species: number) => number;
 const noExtraShiny: ExtraShiny = () => 0;
 /** Rolagens extras de cada espécie para brilhante (Shiny Charm) e Shadow (Amuleto Shadow). */
-export type ExtraRolls = { shiny: ExtraShiny; shadow: ExtraShiny };
+export type ExtraRolls = { shiny: ExtraShiny; shadow: ExtraShiny; /** bônus das Pesquisas */ research?: Boost };
+/** Multiplicadores das chances de brilhante e Shadow e o menor IV possível (Genética). */
+export type Boost = { shiny: number; shadow: number; minIv: number };
+const noBoost: Boost = { shiny: 1, shadow: 1, minIv: 0 };
+export const researchBoost = (progress: { research?: Research }): Boost =>
+  ({ shiny: researchShinyMultiplier(progress), shadow: researchShadowMultiplier(progress), minIv: researchLevel(progress, 'genetics') });
 const noExtraRolls: ExtraRolls = { shiny: noExtraShiny, shadow: noExtraShiny };
 export { shadowChance };
 
@@ -88,19 +94,19 @@ export function extraShadowOf(progress: CompletionProgress & { bag: Record<strin
   const rolls = shadowExtraRolls(bonusGenerations(completedGenerations(progress)));
   return (species) => (regions.has(getWildSpecies(species)?.region ?? 0) ? rolls : 0);
 }
-export const extraRollsOf = (progress: CompletionProgress & { bag: Record<string, number>; caughtSpecies: readonly number[] }): ExtraRolls =>
-  ({ shiny: extraShinyOf(progress), shadow: extraShadowOf(progress) });
+export const extraRollsOf = (progress: CompletionProgress & { bag: Record<string, number>; caughtSpecies: readonly number[]; research?: Research }): ExtraRolls =>
+  ({ shiny: extraShinyOf(progress), shadow: extraShadowOf(progress), research: researchBoost(progress) });
 
 /** Chance de Shadow de uma região para o texto da configuração: `base` e, com o Amuleto Shadow, a chance melhorada. */
-export const shadowOdds = (charm: boolean, dexComplete: boolean, extraRolls: number) => ({
-  base: shadowChance, boosted: charm && dexComplete ? shadowProbability(shadowChance, extraRolls) : null,
+export const shadowOdds = (charm: boolean, dexComplete: boolean, extraRolls: number, multiplier = 1) => ({
+  base: shadowChance * multiplier, boosted: charm && dexComplete ? shadowProbability(shadowChance * multiplier, extraRolls) : null,
 });
 /** Rolagens extras de Shadow do Amuleto Shadow para esta jornada. */
 export const shadowRollsOf = (progress: CompletionProgress) => shadowExtraRolls(bonusGenerations(completedGenerations(progress)));
 
 /** Chance de brilhante de uma região para o texto da configuração: `base` e, com o amuleto, a chance melhorada. */
-export const shinyOdds = (charm: boolean, dexComplete: boolean, extraRolls: number) => ({
-  base: shinyChance, boosted: charm && dexComplete ? shinyProbability(shinyChance, extraRolls) : null,
+export const shinyOdds = (charm: boolean, dexComplete: boolean, extraRolls: number, multiplier = 1) => ({
+  base: shinyChance * multiplier, boosted: charm && dexComplete ? shinyProbability(shinyChance * multiplier, extraRolls) : null,
 });
 /** Rolagens extras de brilhante do Shiny Charm para esta jornada (as gerações concluídas aumentam). */
 export const shinyRollsOf = (progress: CompletionProgress) => shinyExtraRolls(bonusGenerations(completedGenerations(progress)));
@@ -118,17 +124,17 @@ export type WildEncounter = { id: string; species: number; level: number; shiny:
 export { hordeCharm, hordeCharmPrice, hordeOdds, hordeSize, type HordeOdds } from './horde';
 
 /** Sorteia o nível, o brilho e os IVs de um membro de horda; os brilhantes vão para a frente. */
-function rollMembers(levels: number[], random: Random, extraShiny = 0, extraShadow = 0): HordeMember[] {
+function rollMembers(levels: number[], random: Random, extraShiny = 0, extraShadow = 0, boost = noBoost): HordeMember[] {
   return levels
-    .map((level): HordeMember => ({ level, ...rollTraits(random, extraShiny, extraShadow) }))
+    .map((level): HordeMember => ({ level, ...rollTraits(random, extraShiny, extraShadow, boost) }))
     .sort((a, b) => rank(b) - rank(a));
 }
 
 /** Brilho, Shadow e IVs de um Pokémon selvagem. O Shadow sempre nasce com IVs perfeitos (100%). */
-function rollTraits(random: Random, extraShiny: number, extraShadow: number): { shiny: boolean; shadow?: true; ivs: Ivs } {
-  const shiny = rollsShiny(random, shinyChance, extraShiny);
-  const shadow = rollsShadow(random, shadowChance, extraShadow);
-  const ivs = shadow || random() < perfectChance ? perfectIvs() : rollIvs(random);
+function rollTraits(random: Random, extraShiny: number, extraShadow: number, boost = noBoost): { shiny: boolean; shadow?: true; ivs: Ivs } {
+  const shiny = rollsShiny(random, shinyChance * boost.shiny, extraShiny);
+  const shadow = rollsShadow(random, shadowChance * boost.shadow, extraShadow);
+  const ivs = shadow || random() < perfectChance ? perfectIvs() : raiseIvs(rollIvs(random), boost.minIv);
   return { shiny, ...(shadow ? { shadow: true as const } : {}), ivs };
 }
 
@@ -285,13 +291,13 @@ function sorteio(board: WildBoard, { badges, cap, unlocked }: Standing, random: 
   const [low, high] = clampLevels(board.minLevel, board.maxLevel, cap);
   const levelOf = () => teamLevel ?? low + Math.floor(random() * (high - low + 1));
   if (horde && random() < horde.chance) {
-    return hordeEncounter(createUid(), species.id, rollMembers(Array.from({ length: hordeSize(horde, random) }, levelOf), random, extra.shiny(species.id), extra.shadow(species.id)));
+    return hordeEncounter(createUid(), species.id, rollMembers(Array.from({ length: hordeSize(horde, random) }, levelOf), random, extra.shiny(species.id), extra.shadow(species.id), extra.research));
   }
   return {
     id: createUid(),
     species: species.id,
     level: levelOf(),
-    ...rollTraits(random, extra.shiny(species.id), extra.shadow(species.id)),
+    ...rollTraits(random, extra.shiny(species.id), extra.shadow(species.id), extra.research),
   };
 }
 

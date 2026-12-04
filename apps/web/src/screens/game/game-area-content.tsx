@@ -40,6 +40,7 @@ const ChallengesScreen = lazy(() => import('./challenges-screen'));
 const PokemonCenterScreen = lazy(() => import('./pokemon-center-screen'));
 const TowerScreen = lazy(() => import('./tower-screen'));
 const ExpeditionScreen = lazy(() => import('./expedition-screen'));
+const ResearchScreen = lazy(() => import('./research-screen'));
 
 function TeamPanel({ game, change, navigate, children }: Pick<Props, 'game' | 'change' | 'navigate'> & { children: (open: (uid: string) => void) => ReactNode }) {
   const [openUid, setOpenUid] = useState<string | null>(null);
@@ -191,6 +192,12 @@ export function GameAreaContent(props: Props) {
       return (
         <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Abrindo a Torre…</p>}>
           <TowerScreen game={game} change={change} />
+        </Suspense>
+      );
+    case 'pesquisas':
+      return (
+        <Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Abrindo o laboratório…</p>}>
+          <ResearchScreen game={game} change={change} />
         </Suspense>
       );
     case 'expedicoes':

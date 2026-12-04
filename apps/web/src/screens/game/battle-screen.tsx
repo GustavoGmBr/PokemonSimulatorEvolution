@@ -23,7 +23,8 @@ import { getTrainerSprite } from '@/lib/trainer-sprites';
 import { animationFactorOf, textSpeedOf, useSettings } from '@/lib/settings';
 import { TypedText, typingMs } from '@/components/typed-text';
 import { TrainerSpritePreview } from '@/components/sprite-preview';
-import { formOf, localFormSprite, remoteFormSprite } from '@/lib/training';
+import { formOf, itemName, localFormSprite, remoteFormSprite } from '@/lib/training';
+import { researchXpMultiplier } from '@/lib/research';
 import { availableForms } from '@/lib/battle/transform';
 import '@/styles/battle.css';
 import { duckRadio } from '@/lib/radio';
@@ -79,7 +80,7 @@ function monOf(c: Combatant, index: number): Mon {
 }
 
 const emptyOutcome = (result: NonNullable<BattleState['result']>) => ({
-  result, money: 0, caught: null, caughtAll: [], levels: [], problem: null, lost: [], fainted: [], gameOver: false,
+  result, money: 0, caught: null, caughtAll: [], levels: [], problem: null, lost: [], fainted: [], gameOver: false, drops: [] as [string, number][],
 });
 
 const sleep = (ms: number) => new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
@@ -192,7 +193,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
     return { ...d, foes, foe: foes[d.foe.index]!, foeState: target === d.foe.index ? state : d.foeState };
   });
   /** Horda: põe outro adversário em destaque (é nele que o golpe ou a bola vai cair). */
-  const perks = useMemo<Perks>(() => ({ expMultiplier: luckyEggOf(game.progress), catchBonus: catchBonusOf(game.progress) }), [game.progress]);
+  const perks = useMemo<Perks>(() => ({ expMultiplier: luckyEggOf(game.progress) * researchXpMultiplier(game.progress), catchBonus: catchBonusOf(game.progress) }), [game.progress]);
   const [revealed, setRevealed] = useState<number[]>([]);
   /** Clique do jogador em um Pokémon da horda: escolhe o alvo e revela as estrelas de IV dele. */
   const pickFoe = (index: number) => { setRevealed((list) => (list.includes(index) ? list : [...list, index])); focusOn(index); };
@@ -543,6 +544,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
                   {settled.outcome.caughtAll.map((pokemon) => <li key={pokemon.uid}>{pokemon.nickname ?? getPokemon(pokemon.species)?.displayName ?? foe.name} foi para o seu time ou PC.</li>)}
                   {settled.outcome.problem && <li className="battle-error">{settled.outcome.problem}</li>}
                   {settled.outcome.money > 0 && <li>Você ganhou ₽ {settled.outcome.money.toLocaleString('pt-BR')}.</li>}
+                  {settled.outcome.drops.length > 0 && <li>Itens encontrados: {settled.outcome.drops.map(([item, quantity]) => `${quantity}× ${itemName(item)}`).join(', ')}.</li>}
                   {settled.outcome.levels.map((entry) => <li key={entry.name}>{entry.name} chegou ao nível {entry.level}.</li>)}
                   {settled.outcome.fainted.length > 0 && battle.kind === 'wild' && game.progress.mode !== 'permadeath' && <li>Desmaiados: {settled.outcome.fainted.join(', ')}. Cure-os no Centro Pokémon ou no mapa por ₽ 500.</li>}
                   {settled.outcome.lost.map((name) => <li key={name} className="battle-error">{name} foi derrotado e perdido para sempre.</li>)}

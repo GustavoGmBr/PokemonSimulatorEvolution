@@ -1,3 +1,15 @@
+## Pokémon Simulator Evolution 1.10.0
+
+- **Novidade: menu Pesquisas** (menu Pokémons, Ctrl 6): bônus permanentes comprados com dinheiro, separados em Batalha, Captura, Coleta e Expedição. Cada pesquisa tem níveis liberados, que só custam dinheiro, e **níveis extras travados por desafios** (batalhas vencidas, selvagens derrotados, capturas, treinadores, torneios, chefes, hordas, insígnias, campeão de Kanto, Pokédex e Torre de Batalha), com o andamento de cada um na tela.
+
+- **Batalha:** Estudo de combate (+5% de XP por nível, até +50%) e Patrocínio (+5% de dinheiro nas batalhas e expedições por nível, até +50%). Somam com o Ovo da Sorte e o Amuleto Moeda.
+
+- **Captura:** Pesquisa brilhante e Pesquisa das sombras (+10% na chance por nível, até o dobro) e Genética (sobe o menor IV possível em 1 ponto por nível, até 10). Valem nos selvagens, nas hordas e nos Pokémon de expedição, em quem aparecer depois da compra.
+
+- **Coleta:** Coletor de campo dá chance de cada selvagem derrotado deixar uma Poké Bola, um item de cura ou um doce de XP (4% por nível, até 40%). Níveis altos trazem itens melhores.
+
+- **Expedição:** as três pesquisas antigas saíram da Estação e vieram para o menu novo, com níveis extras. O que você já tinha comprado continua valendo.
+
 ## Pokémon Simulator Evolution 1.9.0
 
 - **Mega e Gigantamax agora são ativados na batalha:** usar a pedra **libera** a forma naquele Pokémon, sem mudá-lo fora da luta. Durante a batalha aparece um botão para cada forma liberada (Mega X, Mega Y ou G-Max, por exemplo) e você escolhe qual usar. Transformar não gasta o turno, cada Pokémon transforma uma vez por luta e não há limite por equipe. A Mega e a forma Primal duram até o fim da batalha; o G-Max (+50% de HP) acaba quando o Pokémon sai de campo. A auto-batalha também transforma.

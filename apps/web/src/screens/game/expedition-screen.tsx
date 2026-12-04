@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button';
 import { ItemIcon } from '@/components/item-icon';
 import type { ChangeGame, GameState } from '@/lib/game-state';
 import {
-  autoPick, buyResearch, cancelExpedition, catchChance, catchSlots, checkGroup, collectExpedition, destinations, destinationUnlocked,
+  autoPick, cancelExpedition, catchChance, catchSlots, checkGroup, collectExpedition, destinations, destinationUnlocked,
   expeditionBadges, expeditionOf, expeditionPool, expeditionUnlocked, firepower, getDestination, hardUnlocked, matchesType, rareChance,
-  receiveWaiting, regionBonus, requiredLevel, requiredPower, researches, startExpedition, awayUids, type Collected, type Destination,
+  receiveWaiting, regionBonus, requiredLevel, requiredPower, startExpedition, awayUids, type Collected, type Destination,
 } from '@/lib/expedition';
 import type { OwnedPokemon } from '@/lib/pokemon-collection';
 import { itemName } from '@/lib/training';
@@ -69,7 +69,6 @@ function Report({ report, onClose }: { report: Collected; onClose: () => void })
 export default function ExpeditionScreen({ game, change }: Props) {
   const expedition = expeditionOf(game.progress);
   const [now, setNow] = useState(Date.now);
-  const [tab, setTab] = useState<'destinations' | 'research'>('destinations');
   const [destinationId, setDestinationId] = useState(expedition.last?.destination ?? 'vale');
   const [hard, setHard] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -120,10 +119,7 @@ export default function ExpeditionScreen({ game, change }: Props) {
 
   return (
     <section className="game-panel station">
-      <div className="shop-tabs" role="tablist" aria-label="Estação de Expedição">
-        <button type="button" role="tab" aria-selected={tab === 'destinations'} onClick={() => setTab('destinations')}>Expedições</button>
-        <button type="button" role="tab" aria-selected={tab === 'research'} onClick={() => setTab('research')}>Pesquisas</button>
-      </div>
+      <p className="text-sm text-muted-foreground">As pesquisas de expedição ficam agora no menu Pesquisas.</p>
       {message && <p role="status" className="text-sm">{message}</p>}
       {report && <Report report={report} onClose={() => setReport(null)} />}
 
@@ -135,27 +131,7 @@ export default function ExpeditionScreen({ game, change }: Props) {
         </div>
       )}
 
-      {tab === 'research' && (
-        <div className="mission-grid">
-          {researches.map((research) => {
-            const current = expedition.research[research.id];
-            const cost = research.costs[current];
-            return (
-              <article key={research.id} className="mission-card">
-                <h2>{research.name}</h2>
-                <p className="mission-level">Nível {current} de {research.costs.length}</p>
-                <p className="text-sm">{research.effect}.</p>
-                <Button disabled={cost === undefined || game.progress.money < cost}
-                  onClick={() => setMessage(change(buyResearch(research.id)) ?? `${research.name}: nível ${current + 1}.`)}>
-                  {cost === undefined ? 'Completa' : `Pesquisar · ${formatMoney(cost)}`}
-                </Button>
-              </article>
-            );
-          })}
-        </div>
-      )}
-
-      {tab === 'destinations' && active && (() => {
+      {active && (() => {
         const target = getDestination(active.destination)!;
         const ready = now >= active.endsAt;
         return (
@@ -185,7 +161,7 @@ export default function ExpeditionScreen({ game, change }: Props) {
         );
       })()}
 
-      {tab === 'destinations' && !active && (
+      {!active && (
         <>
           <p className="text-sm text-muted-foreground">
             Uma expedição por vez, com Pokémon do PC. O tempo conta mesmo com o jogo fechado. Regiões concluídas: {bonus.done} (saque ×{bonus.multiplier.toLocaleString('pt-BR')}, espécies até a região {bonus.maxRegion}).
@@ -204,7 +180,7 @@ export default function ExpeditionScreen({ game, change }: Props) {
                   <p className="mission-level">{entry.minutes} min · até {entry.max} Pokémon</p>
                   <p className="text-sm">{requirements(entry, useHard)}</p>
                   <p className="text-sm text-muted-foreground">
-                    {formatMoney(entry.money)} · {entry.items.map(([item, quantity]) => `${quantity}× ${label(item)}`).join(', ')} · raro: {entry.rare.quantity}× {label(entry.rare.item)} ({percentText(rareChance(entry, expedition.research))})
+                    {formatMoney(entry.money)} · {entry.items.map(([item, quantity]) => `${quantity}× ${label(item)}`).join(', ')} · raro: {entry.rare.quantity}× {label(entry.rare.item)} ({percentText(rareChance(entry, game.progress))})
                     {entry.shadow ? ' · brilhantes e Shadows' : entry.shiny ? ' · brilhantes' : ''}
                   </p>
                   <Button variant="outline" disabled={!unlocked} aria-pressed={entry.id === destination.id}

@@ -35,7 +35,7 @@ test('backup antigo importado passa pela mesma conversão', () => {
 
 test('Novo Jogo+ guarda PB, recorde e a Estação de Expedição', () => {
   const save = createSave(draft as never);
-  const expedition = { research: { mastery: 2, treasure: 0, training: 0 }, waiting: [] };
+  const expedition = { waiting: [] };
   const next = restartJourney({ progress: { ...save.progress, cycle: 1, tower: { points: 30, total: 40, record: 12 }, expedition } }, 'Charmander');
   assert.deepEqual(next.progress.tower, { points: 30, total: 40, record: 12 });
   assert.deepEqual(next.progress.expedition, expedition);

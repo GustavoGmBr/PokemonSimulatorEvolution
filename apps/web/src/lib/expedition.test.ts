@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  autoPick, buyResearch, cancelExpedition, checkGroup, collectExpedition, destinations, expeditionOf, getDestination, lootPercent,
+  autoPick, cancelExpedition, checkGroup, collectExpedition, destinations, expeditionOf, getDestination, lootPercent,
   receiveWaiting, regionBonus, rewardSpecies, rollLoot, startExpedition,
 } from './expedition';
+import { buyResearch } from './research';
 import { guardExpedition } from './expedition-lock';
 import { readExpedition } from './expedition-save';
 import { sellPokemon } from './market';
@@ -161,5 +162,5 @@ test('Treino de campo divide a XP e respeita o nível máximo', () => {
 
 test('save estragado das expedições é descartado com segurança', () => {
   assert.equal(readExpedition('x'), undefined);
-  assert.deepEqual(readExpedition({ research: { mastery: 99 }, active: { destination: 'nada' }, waiting: [1] }), { research: { mastery: 5, treasure: 0, training: 0 }, waiting: [] });
+  assert.deepEqual(readExpedition({ research: { mastery: 99 }, active: { destination: 'nada' }, waiting: [1] }), { waiting: [] });
 });

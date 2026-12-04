@@ -14,7 +14,7 @@ import { getTrainerSprite } from '@/lib/trainer-sprites';
 import { canFight, faintedTeamMessage, fieldHealCost, healTeamInField } from '@/lib/pokemon-center';
 import {
   availableMaps, canChooseMap, canSpawn, chanceOfStars, clampLevels, completedGenerations, defaultSettings, hordeCharm, hordeCharmPrice,
-  completedDexes, extraRollsOf, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, minWildLevel, pendingSpawns, searchMap, settingsOf, standingOf, shadowChance, shinyChance, shinyOdds, spawnNext, wildBadges,
+  completedDexes, extraRollsOf, researchBoost, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, minWildLevel, pendingSpawns, searchMap, settingsOf, standingOf, shadowChance, shinyChance, shinyOdds, spawnNext, wildBadges,
   boardCapacity, mixedRegion, mixedUnlocked, wildPopulation, type HordeOdds, type Standing, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
 } from '@/lib/wild';
 import { exploreActionFor, getExploreKeys, useExploreKeys } from '@/lib/controls';
@@ -395,9 +395,9 @@ function WildSetup({ badges, cap, standing, populationFor, mixedOpen, horde, shi
   cap: number;
   horde: HordeOdds | null;
   /** Shiny Charm: se está na mochila e a chance melhorada da região escolhida (nula se a Pokédex dela não está completa) */
-  shiny: { charm: boolean; boosted: number | null };
+  shiny: { charm: boolean; base: number; boosted: number | null };
   /** Amuleto Shadow: o mesmo, para a chance de Shadow */
-  shadow: { charm: boolean; boosted: number | null };
+  shadow: { charm: boolean; base: number; boosted: number | null };
   /** Pokémon no mapa de cada região (a mista é a 0) */
   populationFor: (region: number) => WildPopulation;
   /** Onde o jogador está na campanha (decide se já pode escolher o mapa da região) */
@@ -480,10 +480,10 @@ function WildSetup({ badges, cap, standing, populationFor, mixedOpen, horde, shi
                 <li>Pokémon por mapa: <b>{population.total}</b>, <b>{population.min === population.max ? population.max : `${population.min}–${population.max}`}</b> ao mesmo tempo{!mixed && <>{' '}
                   <small>(sobe ao vencer todos os ginásios, a Elite dos 4 e o campeão desta região)</small></>}</li>
                 <li>Mapas com Pokémon nesta região: <b>{maps.length}</b> de {wildMaps.length}</li>
-                <li>Brilhante: <b>{oneIn(shinyChance)}</b>{shiny.charm && <>
+                <li>Brilhante: <b>{oneIn(shiny.base)}</b>{shiny.base > shinyChance && <> <small>(com a Pesquisa brilhante)</small></>}{shiny.charm && <>
                   {' '}· com o Amuleto Brilhante: <b>{shiny.boosted ? oneIn(shiny.boosted) : 'inativo nesta região'}</b>{' '}
                   <small>(só vale nas regiões com a Pokédex toda capturada)</small></>}</li>
-                <li>Shadow <span className="shadow-mark">◆</span>: <b>{oneIn(shadowChance)}</b>, sempre com IVs perfeitos{shadow.charm && <>
+                <li>Shadow <span className="shadow-mark">◆</span>: <b>{oneIn(shadow.base)}</b>{shadow.base > shadowChance && <> <small>(com a Pesquisa das sombras)</small></>}, sempre com IVs perfeitos{shadow.charm && <>
                   {' '}· com o Amuleto Shadow: <b>{shadow.boosted ? oneIn(shadow.boosted) : 'inativo nesta região'}</b>{' '}
                   <small>(só vale nas regiões com a Pokédex toda capturada)</small></>}</li>
                 <li>
@@ -858,8 +858,8 @@ export default function WildScreen({ save, game, change }: Props) {
         </>
       ) : (
         <WildSetup badges={badges} cap={cap} standing={standing} populationFor={(region) => wildPopulation(progress, region)} mixedOpen={mixedUnlocked(progress)} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
-          shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, boosted: shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shinyRollsOf(progress)).boosted }}
-          shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, boosted: shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shadowRollsOf(progress)).boosted }} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
+          shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, ...shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shinyRollsOf(progress), researchBoost(progress).shiny) }}
+          shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, ...shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shadowRollsOf(progress), researchBoost(progress).shadow) }} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
           onSearch={() => startSearch()} onResume={() => { setMessage(null); setView('map'); }} />
       )}
 
