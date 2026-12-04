@@ -89,6 +89,10 @@ Abrem com 1 insígnia (menu Pokémons). Um grupo do PC (até 50 nos destinos mai
 
 O cassino saiu na versão 1.8.0: as fichas guardadas viram ₽ 5 cada uma ao carregar o save (`lib/casino-conversion.ts`).
 
+## Folhas das formas
+
+As formas sem folha desenhada à mão (lista em `apps/web/src/lib/hd-form-sheets.json`) usam folhas em alta resolução que vão dentro do pacote, em `apps/web/public/formas/`, geradas por `python3 scripts/gerar-formas.py` (precisa de Pillow) a partir da arte da PokéAPI. Para trocar uma por uma folha definitiva, tire o nome da lista, apague os dois PNGs de `public/formas/` e coloque o arquivo em `recursos/Pokemons` e `recursos/Shinys`.
+
 ## Opções
 
 A área **Opções** reúne as preferências, guardadas neste navegador e valendo para todos os saves:

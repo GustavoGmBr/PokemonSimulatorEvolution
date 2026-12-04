@@ -449,3 +449,6 @@ html[data-theme="noturno"] {
   font-size: .875rem;
   box-shadow: 0 8px 24px rgb(0 0 0 / .3);
 }
+
+/* Folhas em alta resolução (public/formas): suavizar ao redimensionar; "pixelated" descartaria pixels da arte. */
+img[src*="formas/"], [style*="formas/"] { image-rendering: auto !important; }

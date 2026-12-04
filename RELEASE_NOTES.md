@@ -1,3 +1,7 @@
+## Pokémon Simulator Evolution 1.8.1
+
+- **Correção: sprites das Megas nítidas:** as folhas provisórias tinham a arte reduzida a um terço, o que deixava as Megas borradas e quadriculadas. As 124 folhas provisórias (87 Megas, as formas G-Max, Kyogre e Groudon Primais e Necrozma Ultra) foram refeitas com a arte em resolução cheia, em versão normal e brilhante, e de costas agora aparece a arte de costas de verdade. Vale para a equipe, o PC, a batalha e o companheiro no mapa. Elas chegam pela atualização normal, sem baixar o pacote completo.
+
 ## Pokémon Simulator Evolution 1.8.0
 
 - **Novidade: Torre de Batalha** (menu Batalhas, Ctrl J; abre com 4 insígnias): escolha 3 Pokémon de espécies diferentes, da equipe ou do PC, e vença o máximo de lutas seguidas. Todos lutam nivelados, começando no nível 50 e subindo até o 100. Não há itens, captura, XP nem dinheiro, e ninguém é perdido, nem na Morte Permanente. O HP e os status continuam de uma luta para outra; a cada 7ª luta vem um Chefe da Torre e depois dele a equipe é curada. Perder, desistir ou fechar o jogo no meio de uma luta encerra a corrida. As vitórias rendem **Pontos de Batalha (PB)**, usados na Loja da Torre (doces, essências de IV, Master Ball e Pedra Brilhante). A Torre tem missões, uma conquista e o seu recorde aparece no cartão do treinador.

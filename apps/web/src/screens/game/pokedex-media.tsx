@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { typeLabels } from '@pokesim-evolution/data/pokedex';
+import { sheetPath } from '@/lib/form-sheet-path';
 import '@/styles/shadow.css';
 
 const badges = import.meta.glob<string>('../../assets/type-badges/*.png', {
@@ -25,12 +26,11 @@ export function TypeBadge({ type, multiplier }: { type: string; multiplier?: num
 }
 
 const baseUrl = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
-const recursosUrl = `${import.meta.env.BASE_URL}recursos`;
 
 // Os sprites ficam em recursos/ e são servidos pelo plugin de vite.config.ts em /recursos/.
 // Cada imagem só é pedida quando aparece na tela, em vez de entrar no pacote do aplicativo.
 export function spriteSheetUrl(sprite: string, shiny: boolean) {
-  return `${recursosUrl}/${shiny ? 'Shinys' : 'Pokemons'}/${encodeURIComponent(sprite)}.png`;
+  return `${import.meta.env.BASE_URL}${sheetPath(sprite, shiny)}`;
 }
 
 // A folha tem 4x4 quadros; o primeiro (canto superior esquerdo) é o Pokémon de frente.
