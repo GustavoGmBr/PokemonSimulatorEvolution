@@ -20,7 +20,7 @@ export function TrainingActions({ pokemon, game, change, onlyItem, mode = 'all',
   const options = [
     ...(mode !== 'evolution' ? trainingItems.filter((item) => bag[item]).map((item) => ({ label: itemName(item), item, reason: undefined })) : []),
     ...(mode !== 'training' ? evolutionChoices(pokemon, Date.now()).map((choice) => ({ ...choice, label: `Evoluir para ${choice.label}` })) : []),
-    ...(mode !== 'training' ? formChoices(game, pokemon).map((choice) => ({ ...choice, label: `Transformar em ${choice.label}` })) : []),
+    ...(mode !== 'training' ? formChoices(game, pokemon).map((choice) => ({ ...choice, label: choice.unlock ? `Liberar ${choice.label}` : `Transformar em ${choice.label}` })) : []),
   ].filter((choice) => !onlyItem || choice.item === onlyItem);
   return (
     <div className="grid gap-2">

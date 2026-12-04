@@ -1,3 +1,13 @@
+## Pokémon Simulator Evolution 1.9.0
+
+- **Mega e Gigantamax agora são ativados na batalha:** usar a pedra **libera** a forma naquele Pokémon, sem mudá-lo fora da luta. Durante a batalha aparece um botão para cada forma liberada (Mega X, Mega Y ou G-Max, por exemplo) e você escolhe qual usar. Transformar não gasta o turno, cada Pokémon transforma uma vez por luta e não há limite por equipe. A Mega e a forma Primal duram até o fim da batalha; o G-Max (+50% de HP) acaba quando o Pokémon sai de campo. A auto-batalha também transforma.
+
+- **Várias formas no mesmo Pokémon:** dá para liberar mais de uma, cada uma com a sua pedra. As Mega Pedras e a Regressão Primal continuam pedindo nível 60. Evoluir não é mais bloqueado por uma forma liberada. As fusões do Necrozma continuam como antes.
+
+- **Quem já tinha Mega, Primal ou G-Max** recebe a forma liberada ao abrir o save, sem gastar pedra de novo. Fora da batalha (inclusive nas Expedições) o Pokémon volta aos atributos normais.
+
+- **Os treinadores também transformam:** adversários de nível 50 ou mais, em treinadores, ginásios, torneios, chefes e na Torre de Batalha, usam Mega, Primal ou G-Max quando a espécie permite. Selvagens e hordas não transformam.
+
 ## Pokémon Simulator Evolution 1.8.1
 
 - **Correção: sprites das Megas nítidas:** as folhas provisórias tinham a arte reduzida a um terço, o que deixava as Megas borradas e quadriculadas. As 124 folhas provisórias (87 Megas, as formas G-Max, Kyogre e Groudon Primais e Necrozma Ultra) foram refeitas com a arte em resolução cheia, em versão normal e brilhante, e de costas agora aparece a arte de costas de verdade. Vale para a equipe, o PC, a batalha e o companheiro no mapa. Elas chegam pela atualização normal, sem baixar o pacote completo.

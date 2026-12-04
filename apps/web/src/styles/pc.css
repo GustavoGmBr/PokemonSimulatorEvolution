@@ -172,3 +172,5 @@
   line-height: 1.5;
 }
 html[data-theme="noturno"] .pc-mark-stars[data-grade="perfect"] { color: #ff7b7b; }
+
+.pc-mark-form { color: #7c3aed; }

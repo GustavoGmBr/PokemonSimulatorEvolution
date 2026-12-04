@@ -22,7 +22,8 @@ import { statsOf } from './pokemon';
 import { recordDefeat, recordSimple } from '../missions';
 import { earn } from '../rewards';
 import { amuletCoinOf, withAmuletCoin } from '../charms';
-import { formOf } from '../training';
+import { battleFormsOf, formOf, speciesBattleForms } from '../training';
+import { availableForms, revert, type BattleForm } from './transform';
 import { awayUids } from '../expedition-lock';
 import type { MoveSlot, Species } from './types';
 
@@ -64,9 +65,11 @@ export function teamCombatants(team: readonly OwnedPokemon[], playerCap?: number
     const form = formOf(pokemon);
     const effective = form ? { ...species, types: form.types, baseStats: form.baseStats } : species;
     const combatant = combatantFrom(instanceOf(pokemon, effective), effective, pokemon.nickname ?? form?.displayName ?? speciesName(pokemon.species), pokemon.uid);
-    if (form) {
-      combatant.form = form.name;
-      if (form.kind === 'gmax') combatant.hp = combatant.stats.hp = Math.floor(combatant.stats.hp * 1.5);
+    if (form) combatant.form = form.name;
+    const unlocked = form ? [] : battleFormsOf(pokemon);
+    if (unlocked.length) {
+      combatant.forms = unlocked;
+      if (pokemon.nickname) combatant.nicknamed = true;
     }
     combatant.hp = restore ? combatant.stats.hp : Math.min(combatant.stats.hp, pokemon.hp ?? combatant.stats.hp);
     combatant.status = restore ? null : pokemon.status ?? null;
@@ -103,6 +106,22 @@ export function startHordeBattle(team: readonly OwnedPokemon[], encounter: WildE
   return createBattle({ player, foe: rollHorde(encounter).map(wildCombatant), seed: Math.floor(Math.random() * 2 ** 31), kind: 'wild', horde: true });
 }
 
+/** Nível a partir do qual os adversários usam Mega, Primal e Gigantamax. */
+export const foeFormLevel = 50;
+
+/** O adversário de um treinador: se a espécie tem formas de batalha e o nível permite, uma delas já vem escolhida. */
+export function trainerCombatant(encounter: WildEncounter, pick = Math.floor(Math.random() * 1000)): Combatant {
+  const combatant = wildCombatant(encounter);
+  const forms = encounter.level >= foeFormLevel ? speciesBattleForms(encounter.species) : [];
+  const form = forms[pick % Math.max(1, forms.length)];
+  if (form) {
+    const { types, baseStats } = battleContext.species(encounter.species);
+    combatant.forms = [form];
+    combatant.species = { types, baseStats };
+  }
+  return combatant;
+}
+
 export function startOpponentBattle(team: readonly OwnedPokemon[], opponents: readonly WildEncounter[], trainer: TrainerInfo, opponentCap?: number, playerCap?: number) {
   // Fora das lutas contra selvagens (treinadores, ginásios, torneios…) a equipe entra e sai com HP cheio e sem status.
   const player = team.flatMap((pokemon) => {
@@ -112,13 +131,14 @@ export function startOpponentBattle(team: readonly OwnedPokemon[], opponents: re
     const combatant = teamCombatants([scaled], playerCap, true)[0]!;
     return [{ ...combatant, capped: true }];
   });
-  return createBattle({ player, foe: opponents.map(wildCombatant), seed: Math.floor(Math.random() * 2 ** 31), kind: 'trainer', trainer });
+  return createBattle({ player, foe: opponents.map((entry) => trainerCombatant(entry)), seed: Math.floor(Math.random() * 2 ** 31), kind: 'trainer', trainer });
 }
 
 export type BattleRequest =
   | { kind: 'move'; slot: number; target?: number }
   | { kind: 'switch'; to: number }
   | { kind: 'run' }
+  | { kind: 'transform'; form: string }
   | { kind: 'ball'; item: string; /** horda: o adversário que recebe a bola */ target?: number }
   | { kind: 'item'; item: string; target: number };
 
@@ -181,6 +201,10 @@ export function act(input: BattleState, bag: Bag, request: BattleRequest, perks:
     case 'switch': {
       const result = chooseAction(state, { kind: 'switch', to: request.to }, ctx);
       return { ...result, bag };
+    }
+    case 'transform': {
+      if (state.phase !== 'choose') throw new Error('Escolha o próximo Pokémon primeiro.');
+      return { ...chooseAction(state, { kind: 'transform', form: request.form }, ctx), bag };
     }
     case 'run': {
       if (state.phase !== 'choose') throw new Error('Escolha o próximo Pokémon primeiro.');
@@ -259,12 +283,25 @@ export interface BattleOutcome {
   gameOver: boolean;
 }
 
+/** Cópia da batalha com a equipe do jogador de volta à forma normal. */
+export function normalForms(battle: BattleState): BattleState {
+  const team = battle.player.team.map((c) => {
+    if (!c.normal) return c;
+    const copy: Combatant = JSON.parse(JSON.stringify(c));
+    revert(copy);
+    return copy;
+  });
+  return { ...battle, player: { ...battle.player, team } };
+}
+
 /**
  * Grava no save o que a batalha rendeu: XP, níveis e golpes da equipe, mochila, dinheiro, captura (com Pokédex)
  * e a saída do selvagem do mapa quando ele foi vencido ou capturado. HP/status só são persistidos nas lutas contra selvagens; as demais batalhas curam a equipe.
  */
 export function settleBattle(game: GameState, battle: BattleState, bag: Bag, encounterId: string | null, ball: string | null, opponentReward = 0, saveExperience = true): { state: GameState; outcome: BattleOutcome } {
   const result = battle.result ?? 'fled';
+  // Mega, Primal e G-Max acabam com a batalha: o que vai para o save é o Pokémon normal.
+  battle = normalForms(battle);
   const before = new Map(game.collection.team.map((pokemon) => [pokemon.uid, pokemon.level]));
   const grown = new Map(battle.player.team.filter((c) => c.ref).map((c) => [c.ref, c]));
   const patch = (pokemon: OwnedPokemon): OwnedPokemon => {
@@ -409,6 +446,10 @@ export function autoRequest(state: BattleState): BattleRequest | null {
   const foe = activeOf(state, 'foe');
   if (state.phase === 'choose') {
     const me = activeOf(state, 'player');
+    // A auto-batalha transforma assim que pode, na forma de maior soma de atributos.
+    const strength = (form: BattleForm) => Object.values(form.baseStats).reduce((sum, value) => sum + value, form.kind === 'gmax' ? form.baseStats.hp / 2 : 0);
+    const best = [...availableForms(me)].sort((a, b) => strength(b) - strength(a))[0];
+    if (best) return { kind: 'transform', form: best.name };
     if (state.horde) return hordeAutoRequest(state, me);
     const options = battleAi.scoreMoves(me, foe, battleContext).map(({ slot, score }) => ({
       slot, score, attack: battleContext.moves.get(me.moves[slot]!.name)?.category !== 'status',

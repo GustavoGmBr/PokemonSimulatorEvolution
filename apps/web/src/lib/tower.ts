@@ -8,7 +8,7 @@ import { boxPokemon, type OwnedPokemon } from './pokemon-collection';
 import { createBattle, type BattleState, type Combatant, type TrainerInfo } from './battle/engine';
 import { expForLevel } from './battle/experience';
 import { levelUpMoves } from './battle/pokemon';
-import { teamCombatants, wildCombatant } from './battle/session';
+import { normalForms, teamCombatants, trainerCombatant } from './battle/session';
 import { npc, seeded, type Opponent } from './battle/challenges';
 import { recordSimple } from './missions';
 import type { WildEncounter } from './wild';
@@ -120,7 +120,7 @@ export function startTowerBattle(run: TowerRun) {
   const opponent = towerOpponent(run);
   return createBattle({
     player: run.team.map((member) => towerCombatant(member, info.level)),
-    foe: opponent.team.map((entry) => ({ ...wildCombatant(entry) })),
+    foe: opponent.team.map((entry, index) => trainerCombatant(entry, run.seed + run.wins + index)),
     seed: Math.floor(Math.random() * 2 ** 31), kind: 'trainer',
     trainer: { name: opponent.name, title: opponent.title, skill: opponent.skill, lastSwitch: -3, bag: [] },
   });
@@ -178,7 +178,7 @@ export function finishFight(battle: BattleState): GameUpdate {
     if (battle.result !== 'win') return endRun(state);
     const info = fightInfo(run.wins);
     const wins = run.wins + 1;
-    const fought = new Map(battle.player.team.map((c) => [c.ref, c]));
+    const fought = new Map(normalForms(battle).player.team.map((c) => [c.ref, c]));
     const team = run.team.map(({ pokemon }): TowerMember => {
       const combatant = fought.get(pokemon.uid);
       // Fim de bloco: a equipe é curada.

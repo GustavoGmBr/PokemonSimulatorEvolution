@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { Footprints, Ghost, Heart, Sparkles } from 'lucide-react';
+import { Footprints, Ghost, Heart, Sparkles, Zap } from 'lucide-react';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
 import { alertStars, ivStars, starText } from '@/lib/ivs';
 import { battleMoves } from '@pokesim-evolution/data/battle-data';
 import { currentMoves } from '@/lib/battle/moveset';
 import { teamSize, type OwnedPokemon } from '@/lib/pokemon-collection';
 import { GameSprite, spriteSheetUrl } from './pokedex-media';
-import { formOf, localFormSprite, remoteFormSprite } from '@/lib/training';
+import { battleFormsOf, formOf, localFormSprite, remoteFormSprite } from '@/lib/training';
 import '@/styles/iv.css';
 import '@/styles/pokedex.css';
 import '@/styles/pc.css';
@@ -21,7 +21,7 @@ export function pokemonName(pokemon: OwnedPokemon) {
 
 export function describePokemon(pokemon: OwnedPokemon) {
   const stars = ivStars(pokemon.ivs);
-  return `${pokemonName(pokemon)}, nível ${pokemon.level}${pokemon.shadow ? ', Shadow' : ''}${pokemon.shiny ? ', brilhante' : ''}${stars >= alertStars ? `, ${stars} estrelas` : ''}${pokemon.favorite ? ', favorito' : ''}`;
+  return `${pokemonName(pokemon)}, nível ${pokemon.level}${pokemon.shadow ? ', Shadow' : ''}${pokemon.shiny ? ', brilhante' : ''}${stars >= alertStars ? `, ${stars} estrelas` : ''}${pokemon.favorite ? ', favorito' : ''}${battleFormsOf(pokemon).length ? `, pode transformar (${battleFormsOf(pokemon).map((form) => form.displayName).join(', ')})` : ''}`;
 }
 
 /** Sprite do jogo (quadro frontal da folha), na versão brilhante quando for o caso. */
@@ -44,6 +44,7 @@ export function PokemonMarks({ pokemon }: { pokemon: OwnedPokemon }) {
   const stars = ivStars(pokemon.ivs);
   return (
     <>
+      {battleFormsOf(pokemon).length > 0 && <Zap className="pc-mark pc-mark-form" aria-hidden="true" />}
       {pokemon.shadow && <Ghost className="pc-mark pc-mark-shadow" aria-hidden="true" />}
       {pokemon.shiny && <Sparkles className="pc-mark pc-mark-shiny" aria-hidden="true" />}
       {stars >= alertStars && (

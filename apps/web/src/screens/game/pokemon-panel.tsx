@@ -17,7 +17,7 @@ import { formatMoney } from './trainer-card';
 import { MovesSection } from './moves-section';
 import { TrainingActions } from './inventory-screen';
 import { EvolutionLine } from './evolution-line';
-import { formOf } from '@/lib/training';
+import { battleFormsOf, formOf } from '@/lib/training';
 import { PokemonMarks, PokemonSprite, pokemonName, speciesName } from './pokemon-ui';
 
 const statLabels = {
@@ -117,6 +117,7 @@ export default function PokemonPanel({ uid, state, change, onClose, onOpenPokede
             {details ? <EvolutionLine chain={details.evolutionChain} currentSpecies={pokemon.species} /> :
               <p role="status" className="text-sm text-muted-foreground">{unavailable ? 'Linha evolutiva indisponível.' : 'Carregando linha evolutiva…'}</p>}
             {formOf(pokemon) && <p className="text-sm text-muted-foreground">Forma atual: <strong className="text-foreground">{formOf(pokemon)?.displayName}</strong></p>}
+            {battleFormsOf(pokemon).length > 0 && <p className="text-sm text-muted-foreground">Liberadas para a batalha: <strong className="text-foreground">{battleFormsOf(pokemon).map((entry) => entry.displayName).join(', ')}</strong>. Ative no botão que aparece durante a luta.</p>}
             <div className="grid gap-2 border-t pt-3">
               <h3 className="text-sm font-bold">Evoluções e formas disponíveis</h3>
               <TrainingActions pokemon={pokemon} game={state} change={change} mode="evolution" emptyText="Nenhuma evolução ou forma disponível no momento." />

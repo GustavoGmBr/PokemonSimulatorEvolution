@@ -395,7 +395,7 @@
   "name": "gmax-stone",
   "displayName": "Pedra G-Max",
   "category": "evolucao",
-  "description": "Pedra universal para uma transformação G-Max permanente em espécies compatíveis. Amplia o HP máximo em 50%. Consumido ao usar.",
+  "description": "Libera a forma Gigantamax em um Pokémon compatível, para ativar na batalha (+50% de HP até sair de campo). Consumido ao usar.",
   "price": 112500
  },
  {
@@ -409,693 +409,693 @@
   "name": "venusaurite",
   "displayName": "Venusaurite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "charizardite-x",
   "displayName": "Charizardite X",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "charizardite-y",
   "displayName": "Charizardite Y",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "blastoisinite",
   "displayName": "Blastoisinite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "beedrillite",
   "displayName": "Beedrillite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "pidgeotite",
   "displayName": "Pidgeotite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "raichunite-x",
   "displayName": "Raichunite X",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "raichunite-y",
   "displayName": "Raichunite Y",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "clefablite",
   "displayName": "Clefablite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "alakazite",
   "displayName": "Alakazite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "victreebelite",
   "displayName": "Victreebelite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "slowbronite",
   "displayName": "Slowbronite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "gengarite",
   "displayName": "Gengarite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "kangaskhanite",
   "displayName": "Kangaskhanite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "starminite",
   "displayName": "Starminite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "pinsirite",
   "displayName": "Pinsirite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "gyaradosite",
   "displayName": "Gyaradosite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "aerodactylite",
   "displayName": "Aerodactylite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "dragoninite",
   "displayName": "Dragoninite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "mewtwonite-x",
   "displayName": "Mewtwonite X",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "mewtwonite-y",
   "displayName": "Mewtwonite Y",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "ampharosite",
   "displayName": "Ampharosite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "steelixite",
   "displayName": "Steelixite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "scizorite",
   "displayName": "Scizorite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "heracronite",
   "displayName": "Heracronite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "houndoominite",
   "displayName": "Houndoominite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "tyranitarite",
   "displayName": "Tyranitarite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "meganiumite",
   "displayName": "Meganiumite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "feraligatrite",
   "displayName": "Feraligatrite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "skarmorite",
   "displayName": "Skarmorite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "sceptilite",
   "displayName": "Sceptilite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "blazikenite",
   "displayName": "Blazikenite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "swampertite",
   "displayName": "Swampertite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "gardevoirite",
   "displayName": "Gardevoirite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "sablenite",
   "displayName": "Sablenite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "mawilite",
   "displayName": "Mawilite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "aggronite",
   "displayName": "Aggronite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "medichamite",
   "displayName": "Medichamite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "manectite",
   "displayName": "Manectite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "sharpedonite",
   "displayName": "Sharpedonite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "cameruptite",
   "displayName": "Cameruptite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "altarianite",
   "displayName": "Altarianite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "banettite",
   "displayName": "Banettite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "chimechite",
   "displayName": "Chimechite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "absolite",
   "displayName": "Absolite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "absolite-z",
   "displayName": "Absolite Z",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "glalitite",
   "displayName": "Glalitite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "salamencite",
   "displayName": "Salamencite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "metagrossite",
   "displayName": "Metagrossite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "latiasite",
   "displayName": "Latiasite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "latiosite",
   "displayName": "Latiosite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "rayquazatrite",
   "displayName": "Mega Rayquazatrite",
   "category": "mega",
-  "description": "Mega Pedra de uso único: permite Mega Evolução permanente de Rayquaza a partir do nível 60.",
+  "description": "Mega Pedra de uso único: libera a Mega Evolução de Rayquaza (nível 60 ou mais), para ativar na batalha.",
   "price": 75000
  },
  {
   "name": "staraptorite",
   "displayName": "Staraptorite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "lopunnite",
   "displayName": "Lopunnite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "garchompite",
   "displayName": "Garchompite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "garchompite-z",
   "displayName": "Garchompite Z",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "lucarionite",
   "displayName": "Lucarionite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "lucarionite-z",
   "displayName": "Lucarionite Z",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "abomasite",
   "displayName": "Abomasite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "galladite",
   "displayName": "Galladite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "froslassite",
   "displayName": "Froslassite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "heatranite",
   "displayName": "Heatranite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "darkrainite",
   "displayName": "Darkrainite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "emboarite",
   "displayName": "Emboarite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "excadrillite",
   "displayName": "Excadrillite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "audinite",
   "displayName": "Audinite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "scolipedite",
   "displayName": "Scolipedite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "scraftite",
   "displayName": "Scraftite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "eelektrossite",
   "displayName": "Eelektrossite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "chandelurite",
   "displayName": "Chandelurite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "golurkite",
   "displayName": "Golurkite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "chesnaughtite",
   "displayName": "Chesnaughtite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "delphoxite",
   "displayName": "Delphoxite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "greninjaite",
   "displayName": "Greninjaite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "pyroarite",
   "displayName": "Pyroarite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "floetteite",
   "displayName": "Floetteite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "meowstic-maleite",
   "displayName": "Meowstic Maleite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "meowstic-femaleite",
   "displayName": "Meowstic Femaleite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "malamarite",
   "displayName": "Malamarite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "barbaracleite",
   "displayName": "Barbaracleite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "dragalgeite",
   "displayName": "Dragalgeite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "hawluchaite",
   "displayName": "Hawluchaite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "zygardeite",
   "displayName": "Zygardeite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "diancieite",
   "displayName": "Diancieite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "crabominableite",
   "displayName": "Crabominableite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "golisopodite",
   "displayName": "Golisopodite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "drampaite",
   "displayName": "Drampaite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "magearnaite",
   "displayName": "Magearnaite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "magearna-originalite",
   "displayName": "Magearna Originalite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "zeraoraite",
   "displayName": "Zeraoraite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "falinksite",
   "displayName": "Falinksite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "scovillainite",
   "displayName": "Scovillainite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "glimmoraite",
   "displayName": "Glimmoraite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "tatsugiri-curlyite",
   "displayName": "Tatsugiri Curlyite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "tatsugiri-droopyite",
   "displayName": "Tatsugiri Droopyite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "tatsugiri-stretchyite",
   "displayName": "Tatsugiri Stretchyite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "baxcaliburite",
   "displayName": "Baxcaliburite",
   "category": "mega",
-  "description": "Mega Pedra: permite Mega Evolução permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Mega Pedra: libera a Mega Evolução, para ativar na batalha, em um Pokémon de nível 60 ou mais. Consumido ao usar.",
   "price": 75000
  },
  {
   "name": "red-orb",
   "displayName": "Orbe Vermelho",
   "category": "primal",
-  "description": "Permite a Regressão Primal permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Libera a Regressão Primal (nível 60 ou mais), para ativar na batalha. Consumido ao usar.",
   "price": 150000
  },
  {
   "name": "blue-orb",
   "displayName": "Orbe Azul",
   "category": "primal",
-  "description": "Permite a Regressão Primal permanente a partir do nível 60. Consumido ao usar.",
+  "description": "Libera a Regressão Primal (nível 60 ou mais), para ativar na batalha. Consumido ao usar.",
   "price": 150000
  },
  {

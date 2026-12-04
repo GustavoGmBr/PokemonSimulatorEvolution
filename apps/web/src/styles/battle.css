@@ -142,3 +142,9 @@
 .battle-horde-stars[data-stars="3"] { color: #60a5fa; }
 .battle-horde-stars[data-stars="4"] { color: #f87171; text-shadow: 0 0 .4rem #f87171; }
 .battle-horde-hint { display: block; opacity: .6; font-size: .65rem; }
+
+/* Mega Evolução, Primal e Gigantamax */
+.battle-forms { display: flex; flex-wrap: wrap; gap: .4rem; }
+.battle-form-btn { flex: 1 1 9rem; border-color: #7c3aed; box-shadow: 0 0 0 1px #7c3aed inset; }
+.battle-form-btn[data-kind="gmax"] { border-color: #be123c; box-shadow: 0 0 0 1px #be123c inset; }
+.battle-form-btn[data-kind="primal"] { border-color: #c2410c; box-shadow: 0 0 0 1px #c2410c inset; }

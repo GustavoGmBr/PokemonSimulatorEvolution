@@ -24,6 +24,7 @@ import { animationFactorOf, textSpeedOf, useSettings } from '@/lib/settings';
 import { TypedText, typingMs } from '@/components/typed-text';
 import { TrainerSpritePreview } from '@/components/sprite-preview';
 import { formOf, localFormSprite, remoteFormSprite } from '@/lib/training';
+import { availableForms } from '@/lib/battle/transform';
 import '@/styles/battle.css';
 import { duckRadio } from '@/lib/radio';
 import { playEffect } from '@/lib/sfx';
@@ -245,7 +246,9 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
       switch (ev.k) {
         case 'send': {
           const team = ev.side === 'player' ? before.player.team : before.foe.team;
-          const c = team[ev.index];
+          // Quem transforma logo ao entrar aparece primeiro na forma normal.
+          const change = events.find((other) => other.k === 'form' && other.side === ev.side && other.index === ev.index);
+          const c = change?.k === 'form' ? change.previous : team[ev.index];
           if (ev.side === 'foe' && before.horde) {
             // Horda: cada adversário aparece no seu lugar; o primeiro já fica em destaque.
             if (c) setFoeState(ev.index, 'idle', monOf(c, ev.index));
@@ -303,6 +306,14 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
           setDisplay((d) => (d.player.index === ev.index ? { ...d, player: { ...d.player, level: ev.level, hp: ev.hp, maxHp: ev.maxHp, xp: ev.progress } } : d));
           await wait(1000);
           break;
+        case 'form': {
+          const side = ev.side === 'player' ? 'player' : 'foe';
+          playEffect('shiny');
+          if (side === 'foe' && before.horde) break;
+          setDisplay((d) => ({ ...d, [side]: monOf(ev.combatant, ev.index) }));
+          await wait(1200);
+          break;
+        }
         case 'focus':
           focusOn(ev.index);
           break;
@@ -393,7 +404,8 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
     setMenu(null);
     setBag(step.bag);
     await finishStep(battle, step);
-    setDisplay((d) => ({ ...d, player: d.player }));
+    // Transformar não gasta o turno: volta direto para os golpes.
+    if (request.kind === 'transform') setMenu('moves');
   }
 
   const me = battle.player.team[battle.player.active]!;
@@ -567,6 +579,16 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
                 <button type="button" className="battle-btn" disabled={busy || tower} onClick={() => setMenu('bag')}>Mochila <kbd className="battle-key">{keys.bag}</kbd></button>
                 <button type="button" className="battle-btn" disabled={busy} onClick={() => setMenu('team')}>Pokémon <kbd className="battle-key">{keys.team}</kbd></button>
                 <button type="button" className="battle-btn" disabled={busy || battle.kind === 'trainer'} onClick={() => void run({ kind: 'run' })}>Fugir <kbd className="battle-key">{keys.run}</kbd></button>
+              </div>
+            )}
+            {!ended && (menu === 'main' || menu === 'moves') && availableForms(me).length > 0 && (
+              <div className="battle-forms" role="group" aria-label="Transformar (não gasta o turno)">
+                {availableForms(me).map((form) => (
+                  <button key={form.name} type="button" className="battle-btn battle-form-btn" data-kind={form.kind} disabled={busy}
+                    title="Não gasta o turno" onClick={() => void run({ kind: 'transform', form: form.name })}>
+                    <span>{form.kind === 'gmax' ? 'Gigantamax' : form.kind === 'primal' ? 'Primal' : 'Mega Evoluir'}<br /><small>{form.displayName} · {form.types.map((type) => typeLabels[type] ?? type).join(' / ')}</small></span>
+                  </button>
+                ))}
               </div>
             )}
             {!ended && menu === 'moves' && (

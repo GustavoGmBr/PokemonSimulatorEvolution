@@ -14,6 +14,8 @@ import { AREA_DAMAGE, isAreaMove } from './area';
  * Toda a aleatoriedade vem do `rng` guardado no estado: mesma semente + mesmas ações = mesma batalha.
  */
 
+import { activeForm, availableForms, formStats, leaveField, revert, transform, type BattleForm } from './transform.ts';
+
 export type Ailment = 'burn' | 'poison' | 'paralysis' | 'sleep' | 'freeze';
 export type StatusKind = Ailment | 'confusion';
 export type StageKey = 'atk' | 'def' | 'spa' | 'spd' | 'spe' | 'acc' | 'eva';
@@ -71,6 +73,16 @@ export interface Combatant {
   levelCap?: number;
   /** horda: capturado dentro desta Poké Bola (sai de campo com 0 de HP, sem desmaiar) */
   caught?: string;
+  /** formas de batalha que pode assumir (uma vez por luta) */
+  forms?: BattleForm[];
+  /** adversários: dados normais da espécie, usados quando transformam sozinhos */
+  species?: { types: TypeName[]; baseStats: Stats };
+  /** já usou a transformação nesta batalha */
+  transformed?: boolean;
+  /** dados da forma normal enquanto está transformado */
+  normal?: { name: string; types: TypeName[]; baseStats: Stats };
+  /** tem apelido: o nome não muda ao transformar */
+  nicknamed?: boolean;
 }
 
 export interface BattleSide {
@@ -153,6 +165,8 @@ export type BattleEvent = { text: string; /** horda: índice do adversário (em 
   | { k: 'end'; result: BattleResult }
   /** horda: o alvo escolhido passou a ser outro adversário */
   | { k: 'focus'; index: number }
+  /** Mega, Primal ou Gigantamax: `combatant` é como ele ficou */
+  | { k: 'form'; side: SideKey; index: number; combatant: Combatant; previous: Combatant }
 );
 
 export type BattleAction =
@@ -160,7 +174,9 @@ export type BattleAction =
   | { kind: 'switch'; to: number }
   /** o jogador gastou o turno com um item ou bola (o servidor aplica o efeito antes) */
   | { kind: 'pass'; text?: string }
-  | { kind: 'run' };
+  | { kind: 'run' }
+  /** Mega / Primal / Gigantamax: não gasta o turno */
+  | { kind: 'transform'; form: string };
 
 export interface BattleContext {
   species(id: number): Species;
@@ -230,7 +246,31 @@ export function createBattle(input: { player: Combatant[]; foe: Combatant[]; see
       { k: 'send', side: 'foe', index: 0, text: `Um ${foe.name} selvagem apareceu!` },
       { k: 'send', side: 'player', index: lead, text: `Vai, ${me.name}!` },
     ];
+  if (state.kind === 'trainer') foeTransform(state, events);
   return { state, events };
+}
+
+/** Transforma o combatente ativo e registra o evento; `false` se ele não pode assumir a forma. */
+function transformActive(state: BattleState, side: SideKey, name: string, events: BattleEvent[], ctx?: BattleContext): boolean {
+  const c = activeOf(state, side);
+  const form = availableForms(c).find((entry) => entry.name === name);
+  if (!form) return false;
+  // Quem entrou em batalha traz os dados normais prontos; sem contexto (criação), o combatente adversário também.
+  const species = ctx?.species(c.speciesId);
+  const normal = species ? { types: species.types, baseStats: species.baseStats } : c.species;
+  if (!normal) return false;
+  const previous = clone(c);
+  const text = transform(c, name, normal);
+  if (!text) return false;
+  events.push({ k: 'form', side, index: state[side].active, combatant: clone(c), previous, text: side === 'foe' && state.trainer ? `${state.trainer.name}: ${text}` : text });
+  return true;
+}
+
+/** Treinadores transformam assim que o Pokémon entra em campo (a forma dele já vem escolhida). */
+function foeTransform(state: BattleState, events: BattleEvent[]) {
+  const c = activeOf(state, 'foe');
+  const form = availableForms(c)[0];
+  if (form) transformActive(state, 'foe', form.name, events);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -657,9 +697,9 @@ export function awardExp(run: { state: BattleState; ctx: BattleContext; events: 
   while (c.level < target) {
     const oldMax = c.stats.hp;
     c.level += 1;
-    const form = formOf({ species: c.speciesId, form: c.form });
-    c.stats = statsOf(c, form ? { ...species, baseStats: form.baseStats } : species);
-    if (form?.kind === 'gmax') c.stats.hp = Math.floor(c.stats.hp * 1.5);
+    const active = activeForm(c);
+    const permanent = active ? undefined : formOf({ species: c.speciesId, form: c.form });
+    c.stats = active ? formStats(c, active.baseStats, active.kind) : statsOf(c, permanent ? { ...species, baseStats: permanent.baseStats } : species);
     if (c.hp > 0) c.hp = Math.min(c.stats.hp, c.hp + (c.stats.hp - oldMax));
     run.events.push({ k: 'level', index, level: c.level, hp: c.hp, maxHp: c.stats.hp, progress: levelProgress(species.growthRate, c.level, c.exp), text: `${c.name} subiu para o nível ${c.level}!` });
     for (const [at, moveName] of species.learnset) {
@@ -713,6 +753,7 @@ function validate(state: BattleState, action: BattleAction): void {
   if (state.phase === 'replace') {
     if (action.kind !== 'switch') throw new Error('Escolha o próximo Pokémon.');
   }
+  if (action.kind === 'transform' && !availableForms(me).some((form) => form.name === action.form)) throw new Error('Essa transformação não está disponível.');
   if (action.kind === 'run' && state.kind === 'trainer') throw new Error('Não dá para fugir de uma batalha de treinador!');
   if (action.kind === 'move') {
     const slots = usableSlots(me);
@@ -733,6 +774,7 @@ function doSwitch(run: Run, to: number) {
   old.stages = emptyStages();
   old.confusion = 0;
   old.flinch = false;
+  leaveField(old);
   state.player.active = to;
   const entering = activeOf(state, 'player');
   entering.fought = true;
@@ -746,9 +788,11 @@ function doFoeSwitch(run: Run, to: number) {
   old.stages = emptyStages();
   old.confusion = 0;
   old.flinch = false;
+  leaveField(old);
   state.foe.active = to;
   if (state.trainer) state.trainer.lastSwitch = state.turn;
   push(run, { k: 'send', side: 'foe', index: to, text: `${state.trainer?.name ?? 'O treinador'} enviou ${activeOf(state, 'foe').name}!` });
+  foeTransform(state, run.events);
 }
 
 function useFoeItem(run: Run, index: number) {
@@ -780,6 +824,12 @@ export function chooseAction(input: BattleState, action: BattleAction, ctx: Batt
     doSwitch(run, action.to);
     state.phase = 'choose';
     state.rng = rng.state;
+    return { state, events: run.events };
+  }
+
+  if (action.kind === 'transform') {
+    // Antes dos golpes e sem gastar o turno, como nos jogos.
+    transformActive(state, 'player', action.form, run.events, ctx);
     return { state, events: run.events };
   }
 
@@ -861,15 +911,18 @@ function resolveFaintsAfterHit(run: Run) {
     run.fainted.add(foe);
     push(run, { k: 'faint', side: 'foe', text: `${labelOf(state, 'foe', foe)} desmaiou!` });
     awardFoeExp(run);
+    revert(foe);
     const next = nextFoe(state, run.ctx);
     if (next < 0) { endBattle(run, 'win', state.kind === 'trainer' && state.trainer ? `Você venceu ${state.trainer.name}!` : 'Você venceu a batalha!'); return; }
     state.foe.active = next;
     push(run, { k: 'send', side: 'foe', index: next, text: state.kind === 'trainer' && state.trainer ? `${state.trainer.name} enviou ${activeOf(state, 'foe').name}!` : `${activeOf(state, 'foe').name} entrou em batalha!` });
+    if (state.kind === 'trainer') foeTransform(state, run.events);
   }
   const me = activeOf(state, 'player');
   if (me.hp <= 0 && !run.fainted.has(me)) {
     run.fainted.add(me);
     push(run, { k: 'faint', side: 'player', text: `${me.name} desmaiou!` });
+    revert(me);
     if (!state.player.team.some((c) => c.hp > 0)) endBattle(run, 'lose', 'Todos os seus Pokémon desmaiaram...');
   }
 }
@@ -929,6 +982,7 @@ function hordeFaints(run: Run, selected: number): number {
   if (me.hp <= 0 && !run.fainted.has(me)) {
     run.fainted.add(me);
     push(run, { k: 'faint', side: 'player', text: `${me.name} desmaiou!` });
+    revert(me);
     if (!state.player.team.some((c) => c.hp > 0)) { endBattle(run, 'lose', 'Todos os seus Pokémon desmaiaram...'); return selected; }
   }
   const target = hordeTarget(state, selected);

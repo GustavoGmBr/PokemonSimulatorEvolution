@@ -1,6 +1,7 @@
 // Pokémon do jogador: equipe (até 6) e caixas do PC (30 vagas cada, até 100 caixas).
 // Todas as operações são puras: devolvem uma nova coleção ou uma mensagem de erro (string).
 
+import { isBattleFormName } from './battle-form-names.ts';
 import { perfectIvs, readIvs, rollIvs, type Ivs } from './ivs.ts';
 
 export const teamSize = 6;
@@ -38,7 +39,10 @@ export type OwnedPokemon = {
   tms?: string[];
   /** Bola com que foi capturado (nome do item); conta no valor de venda. Ausente = Poké Bola. */
   ball?: string;
+  /** Forma permanente (fusões do Necrozma). */
   form?: string;
+  /** Mega, Primal e G-Max liberadas com a pedra, para ativar na batalha. */
+  unlocked?: string[];
   /** HP restante após uma batalha; ausente em saves antigos significa HP cheio. */
   hp?: number;
   status?: 'burn' | 'poison' | 'paralysis' | 'sleep' | 'freeze' | null;
@@ -89,6 +93,16 @@ function readNames(value: unknown, max: number): string[] | undefined {
   return names.length > 0 ? [...new Set(names)].slice(0, max) : undefined;
 }
 
+const formName = (value: unknown): value is string => typeof value === 'string' && /^[a-z0-9-]{1,60}$/.test(value);
+
+/** Saves antigos guardavam Mega, Primal e G-Max como forma permanente: viram formas liberadas, sem custo. */
+function readForms(form: unknown, unlocked: unknown): Pick<OwnedPokemon, 'form' | 'unlocked'> {
+  const list = new Set(Array.isArray(unlocked) ? unlocked.filter((name): name is string => formName(name) && isBattleFormName(name)) : []);
+  const legacy = formName(form) && isBattleFormName(form);
+  if (legacy) list.add(form);
+  return { ...(formName(form) && !legacy ? { form } : {}), ...(list.size ? { unlocked: [...list].slice(0, 8) } : {}) };
+}
+
 export function readPokemon(value: unknown): OwnedPokemon | null {
   if (!isRecord(value)) return null;
   const { uid, species, nickname, level, shiny, shadow, favorite, ivs } = value;
@@ -106,13 +120,15 @@ export function readPokemon(value: unknown): OwnedPokemon | null {
     // Saves de antes dos IVs ganham valores fixos, derivados do identificador do Pokémon.
     ivs: readIvs(ivs, uid),
     favorite: favorite === true,
-    ...(typeof value.form === 'string' && /^[a-z0-9-]{1,60}$/.test(value.form) ? { form: value.form } : {}),
+    ...readForms(value.form, value.unlocked),
     ...(typeof value.exp === 'number' && Number.isSafeInteger(value.exp) && value.exp >= 0 ? { exp: value.exp } : {}),
     ...(readNames(value.moves, 4) ? { moves: readNames(value.moves, 4) } : {}),
     ...(readNames(value.pendingMoves, 20)?.length ? { pendingMoves: readNames(value.pendingMoves, 20) } : {}),
     ...(readNames(value.tms, 400) ? { tms: readNames(value.tms, 400) } : {}),
     ...(typeof value.ball === 'string' && /^[a-z0-9-]{1,40}$/.test(value.ball) ? { ball: value.ball } : {}),
-    ...(typeof value.hp === 'number' && Number.isSafeInteger(value.hp) && value.hp >= 0 && value.hp <= 9999 ? { hp: value.hp } : {}),
+    ...(typeof value.hp === 'number' && Number.isSafeInteger(value.hp) && value.hp >= 0 && value.hp <= 9999
+      // Quem estava salvo como G-Max tinha 50% a mais de HP.
+      ? { hp: typeof value.form === 'string' && /-gmax$/.test(value.form) ? Math.ceil(value.hp / 1.5) : value.hp } : {}),
     ...(['burn', 'poison', 'paralysis', 'sleep', 'freeze'].includes(String(value.status)) ? { status: value.status as OwnedPokemon['status'] } : value.status === null ? { status: null } : {}),
   };
 }

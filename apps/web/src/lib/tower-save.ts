@@ -22,7 +22,9 @@ function readRun(value: unknown): TowerRun | undefined {
     if (!isRecord(entry)) return [];
     const pokemon = readPokemon(entry.pokemon);
     if (!pokemon) return [];
-    return [{ pokemon, ...(typeof entry.hp === 'number' ? { hp: count(entry.hp) } : {}),
+    // Corrida salva com um G-Max permanente: o HP guardado incluía os 50% a mais.
+    const boosted = isRecord(entry.pokemon) && typeof entry.pokemon.form === 'string' && entry.pokemon.form.endsWith('-gmax');
+    return [{ pokemon, ...(typeof entry.hp === 'number' ? { hp: boosted ? Math.ceil(count(entry.hp) / 1.5) : count(entry.hp) } : {}),
       ...(statuses.includes(String(entry.status)) ? { status: entry.status as Ailment } : {}) }];
   });
   if (team.length !== towerPick || team.every((member) => member.hp === 0)) return;
