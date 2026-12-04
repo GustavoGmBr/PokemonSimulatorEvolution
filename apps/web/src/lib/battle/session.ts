@@ -1,3 +1,4 @@
+import { getWildSpecies } from '@pokesim-evolution/data/wild-species';
 // Ponte entre o jogo (equipe, mochila, selvagens) e o motor de batalha: monta os combatentes,
 // executa as ações do jogador (golpe, troca, fuga, bola, item) e grava o resultado no save.
 import { battleMoves, getBattleItem, getBattleSpecies, typeChart } from '@pokesim-evolution/data/battle-data';
@@ -40,8 +41,21 @@ export const battleContext: BattleContext = {
   chart: typeChart,
 };
 
-/** Dinheiro por vencer um selvagem: metade de 10 × o nível dele, mais o bônus de 60%. */
-export const wildReward = (level: number) => earn(Math.floor(level * 10 * 0.5));
+/** Soma dos atributos base de uma espécie mediana: ela vale o dinheiro "cheio" do nível. */
+const averageStrength = 425;
+export const legendaryMoneyBonus = 1.5;
+
+/**
+ * Quanto a força da espécie pesa no dinheiro: o quadrado da soma dos atributos base em relação à mediana (um Rattata vale
+ * cerca de um terço, um Dragonite o dobro), com mais 50% para lendários, míticos e afins.
+ */
+export function speciesWorth(species: number) {
+  const total = Object.values(getBattleSpecies(species)?.baseStats ?? {}).reduce((sum, value) => sum + value, 0) || averageStrength;
+  return (total / averageStrength) ** 2 * (getWildSpecies(species)?.special ? legendaryMoneyBonus : 1);
+}
+
+/** Dinheiro por vencer um selvagem: 5 × o nível dele × a força da espécie, mais o bônus de 60%. */
+export const wildReward = (level: number, species: number) => earn(Math.max(1, Math.floor(level * 5 * speciesWorth(species))));
 
 export function speciesName(id: number) {
   return getPokemon(id)?.displayName ?? `Espécie ${id}`;
@@ -336,7 +350,7 @@ export function settleBattle(game: GameState, battle: BattleState, bag: Bag, enc
   const hordeCaught = battle.horde ? battle.foe.team.filter((c) => c.caught) : [];
   const hordeDefeated = battle.horde ? battle.foe.team.filter((c) => !c.caught && c.hp <= 0) : [];
   const combatMoney = result === 'win'
-    ? (encounterId === null ? opponentReward : battle.horde ? hordeDefeated.reduce((sum, c) => sum + wildReward(c.level), 0) : wildReward(foe.level))
+    ? (encounterId === null ? opponentReward : battle.horde ? hordeDefeated.reduce((sum, c) => sum + wildReward(c.level, c.speciesId), 0) : wildReward(foe.level, foe.speciesId))
     : 0;
   const money = withAmuletCoin(combatMoney, amuletCoinOf(game.progress) * researchMoneyMultiplier(game.progress));
   // Coletor de campo: itens deixados pelos selvagens derrotados. O sorteio é fixo por encontro, para o resumo e o save conferirem.

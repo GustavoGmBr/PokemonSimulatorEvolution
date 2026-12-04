@@ -8,7 +8,7 @@ import { capture, type GameState, type GameUpdate } from './game-state';
 import { ivStars, maxIv, perfectIvs, rollIvs, statKeys, type IvStars, type Ivs, type Random } from './ivs';
 import { boxPokemon, createPokemon, updatePokemon, type OwnedPokemon } from './pokemon-collection';
 import { teamCombatants } from './battle/session';
-import { masteryPerLevel, raiseIvs, researchLevel, researchMoneyMultiplier, researchShadowMultiplier, researchShinyMultiplier, trainingXp, treasurePerLevel, type Research } from './research';
+import { masteryPerLevel, raiseIvs, researchLevel, researchMoneyMultiplier, researchShadowMultiplier, researchShinyMultiplier, researchTimeMultiplier, trainingXp, treasurePerLevel, type Research } from './research';
 import { addExperience, formOf, itemName } from './training';
 import { completedGenerations, extraShadowOf, extraShinyOf, levelCapOf, shadowChance, shinyChance, unlockedRegions, wildBadges } from './wild';
 import { rollsShadow, rollsShiny } from './charm-rules';
@@ -125,6 +125,10 @@ export const stoneItems = ['fire-stone', 'water-stone', 'thunder-stone', 'leaf-s
 const draw = <T,>(list: readonly T[], random: Random) => list[Math.floor(random() * list.length)]!;
 const resolve = (item: string, random: Random): string => item === 'essence' ? draw(essenceItems, random) : item === 'stone' ? draw(stoneItems, random) : item;
 
+/** Quanto dura uma expedição enviada agora (a pesquisa Rotas rápidas encurta; saque, XP e capturas não mudam). */
+export const expeditionDuration = (destination: Destination, progress: { research?: Research }) =>
+  Math.round(destination.minutes * 60 * researchTimeMultiplier(progress)) * 1000;
+
 export const catchChance = (minutes: number) => minutes <= 15 ? 0.1 : minutes <= 25 ? 0.18 : minutes <= 35 ? 0.25 : minutes <= 50 ? 0.35 : 0.45;
 export const rareChance = (destination: Destination, progress: { research?: Research }) =>
   destination.rare.chance + (destination.rare.item === 'master-ball' ? 0 : researchLevel(progress, 'treasure') * treasurePerLevel);
@@ -209,7 +213,7 @@ export function startExpedition(destinationId: string, hard: boolean, uids: read
     return withExpedition(state, {
       ...expedition,
       last: { destination: destination.id, hard, members },
-      active: { destination: destination.id, hard, members, startedAt: now, endsAt: now + destination.minutes * 60_000,
+      active: { destination: destination.id, hard, members, startedAt: now, endsAt: now + expeditionDuration(destination, state.progress),
         loot: rollLoot(state.progress, destination, hard, check.percent, random) },
     });
   };

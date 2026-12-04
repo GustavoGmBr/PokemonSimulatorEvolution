@@ -58,6 +58,7 @@ export const rarePerLevel = 0.1;
 export const dropPerLevel = 0.04;
 export const masteryPerLevel = 0.07;
 export const treasurePerLevel = 0.02;
+export const speedPerLevel = 0.05;
 
 export const researches = [
   { id: 'xp', type: 'batalha', name: 'Estudo de combate', description: 'Mais XP nas batalhas (soma com o Ovo da Sorte).',
@@ -87,6 +88,9 @@ export const researches = [
   { id: 'training', type: 'expedicao', name: 'Treino de campo', description: 'O grupo ganha XP durante a expedição, dividido entre os membros.',
     bonus: (n) => `${trainingXp[n as 0]!.toLocaleString('pt-BR')} XP a cada 10 minutos`, costs: [30000, 90000, 250000],
     extra: [[450000, ['champion', 1]], [700000, ['wins', 750]]] },
+  { id: 'speed', type: 'expedicao', name: 'Rotas rápidas', description: 'As expedições voltam mais cedo, com o mesmo saque.',
+    bonus: (n) => `-${percent(n * speedPerLevel)} no tempo`, costs: [40000, 80000, 130000, 220000, 350000],
+    extra: [[480000, ['badges', 8]], [650000, ['champion', 1]], [900000, ['dex', 150]]] },
 ] as const satisfies readonly Definition[];
 
 export type ResearchId = (typeof researches)[number]['id'];
@@ -131,6 +135,8 @@ export function readResearch(value: unknown, legacy?: unknown): Research | undef
 // ---------- efeitos ----------
 
 type Owner = { research?: Research };
+/** Rotas rápidas: quanto sobra do tempo de uma expedição (1 sem a pesquisa). */
+export const researchTimeMultiplier = (progress: Owner) => 1 - speedPerLevel * researchLevel(progress, 'speed');
 export const researchXpMultiplier = (progress: Owner) => 1 + xpPerLevel * researchLevel(progress, 'xp');
 export const researchMoneyMultiplier = (progress: Owner) => 1 + moneyPerLevel * researchLevel(progress, 'money');
 export const researchShinyMultiplier = (progress: Owner) => 1 + rarePerLevel * researchLevel(progress, 'shiny');

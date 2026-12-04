@@ -11,7 +11,8 @@ import { settleBattle, startWildBattle } from './battle/session';
 import { itemName } from './training';
 import { perfectIvs, seededRandom, statKeys } from './ivs';
 import type { GameState } from './game-state';
-import { apply, newGame } from './test-game';
+import { startExpedition } from './expedition';
+import { apply, newGame, withBoxed } from './test-game';
 
 const rich = (game: GameState, extra: Partial<GameState['progress']> = {}): GameState => ({ ...game, progress: { ...game.progress, money: 100_000_000, ...extra } });
 
@@ -103,4 +104,15 @@ test('o selvagem derrotado deixa itens e mais dinheiro; o resumo e o save confer
   });
   assert.ok(outcomes.some((count) => count > 0));
   assert.ok(outcomes.some((count) => count === 0));
+});
+
+test('Rotas rápidas encurta a expedição sem mexer no saque', () => {
+  const { game, uids } = withBoxed(rich(newGame(8)), [1, 4, 7], 30);
+  const fast = { ...game, progress: { ...game.progress, research: { speed: 8, training: 1 } } };
+  const slow = { ...game, progress: { ...game.progress, research: { training: 1 } } };
+  const quick = apply(fast, startExpedition('vale', false, uids, 0, () => 0.99)).progress.expedition!.active!;
+  const normal = apply(slow, startExpedition('vale', false, uids, 0, () => 0.99)).progress.expedition!.active!;
+  assert.equal(normal.endsAt, 600_000);
+  assert.equal(quick.endsAt, 360_000);
+  assert.deepEqual({ ...quick.loot, pokemon: [] }, { ...normal.loot, pokemon: [] });
 });

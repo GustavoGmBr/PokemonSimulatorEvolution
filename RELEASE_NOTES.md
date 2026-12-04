@@ -1,3 +1,9 @@
+## Pokémon Simulator Evolution 1.11.0
+
+- **Dinheiro dos selvagens conforme a força:** o valor deixou de depender só do nível. Espécies fracas rendem menos e fortes rendem mais (no nível 100: Rattata ₽ 283, Pikachu ₽ 452, Charizard ₽ 1.262, Mewtwo ₽ 3.072), e lendários e míticos têm mais 50%. Vale também para cada membro de horda. Treinadores, ginásios, torneios e chefes não mudaram.
+
+- **Nova pesquisa: Rotas rápidas** (menu Pesquisas, aba Expedição): -5% no tempo das expedições por nível, até -40%, com o mesmo saque, XP e chance de Pokémon. São 5 níveis liberados e 3 extras (8 insígnias, campeão de Kanto e 150 espécies na Pokédex). Vale para as expedições enviadas depois da compra, e a Estação já mostra o tempo reduzido.
+
 ## Pokémon Simulator Evolution 1.10.0
 
 - **Novidade: menu Pesquisas** (menu Pokémons, Ctrl 6): bônus permanentes comprados com dinheiro, separados em Batalha, Captura, Coleta e Expedição. Cada pesquisa tem níveis liberados, que só custam dinheiro, e **níveis extras travados por desafios** (batalhas vencidas, selvagens derrotados, capturas, treinadores, torneios, chefes, hordas, insígnias, campeão de Kanto, Pokédex e Torre de Batalha), com o andamento de cada um na tela.

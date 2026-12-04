@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { ItemIcon } from '@/components/item-icon';
 import type { ChangeGame, GameState } from '@/lib/game-state';
 import {
-  autoPick, cancelExpedition, catchChance, catchSlots, checkGroup, collectExpedition, destinations, destinationUnlocked,
+  autoPick, cancelExpedition, catchChance, catchSlots, checkGroup, collectExpedition, destinations, destinationUnlocked, expeditionDuration,
   expeditionBadges, expeditionOf, expeditionPool, expeditionUnlocked, firepower, getDestination, hardUnlocked, matchesType, rareChance,
   receiveWaiting, regionBonus, requiredLevel, requiredPower, startExpedition, awayUids, type Collected, type Destination,
 } from '@/lib/expedition';
@@ -21,6 +21,11 @@ type Props = { game: GameState; change: ChangeGame };
 
 const specialNames: Record<string, string> = { essence: 'Essência de IV', stone: 'Pedra de evolução' };
 const label = (item: string) => specialNames[item] ?? itemName(item);
+/** "10 min", ou "8 min 30 s" quando a pesquisa quebra o minuto. */
+function durationText(ms: number) {
+  const seconds = Math.round(ms / 1000);
+  return `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
+}
 const percentText = (value: number) => `${Math.round(value * 100)}%`;
 
 function clock(ms: number) {
@@ -177,7 +182,7 @@ export default function ExpeditionScreen({ game, change }: Props) {
               return (
                 <article key={entry.id} className="mission-card" data-ready={(entry.id === destination.id && unlocked) || undefined} data-done={!unlocked || undefined}>
                   <h2>{entry.name}</h2>
-                  <p className="mission-level">{entry.minutes} min · até {entry.max} Pokémon</p>
+                  <p className="mission-level">{durationText(expeditionDuration(entry, game.progress))}{expeditionDuration(entry, game.progress) < entry.minutes * 60_000 && <> <s>{entry.minutes} min</s></>} · até {entry.max} Pokémon</p>
                   <p className="text-sm">{requirements(entry, useHard)}</p>
                   <p className="text-sm text-muted-foreground">
                     {formatMoney(entry.money)} · {entry.items.map(([item, quantity]) => `${quantity}× ${label(item)}`).join(', ')} · raro: {entry.rare.quantity}× {label(entry.rare.item)} ({percentText(rareChance(entry, game.progress))})
