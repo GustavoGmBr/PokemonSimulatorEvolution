@@ -57,6 +57,8 @@ export const xpPerLevel = 0.05;
 export const moneyPerLevel = 0.05;
 export const rarePerLevel = 0.1;
 /** Sem pesquisa, o selvagem derrotado já pode deixar um suprimento e um tesouro; o Coletor aumenta a chance e a quantidade. */
+export const unresearchedSupplyChance = 0.05;
+export const unresearchedTreasureChance = 0.08;
 export const supplyChance = 0.1;
 export const supplyPerLevel = 0.04;
 export const treasureDropChance = 0.15;
@@ -84,7 +86,7 @@ export const researches = [
     extra: [[220000, ['captures', 150]], [300000, ['badges', 6]], [420000, ['champion', 1]], [580000, ['dex', 200]], [800000, ['defeat', 1000]]] },
   { id: 'drops', type: 'coleta', name: 'Coletor de campo',
     description: 'Selvagens derrotados deixam suprimentos e tesouros mesmo sem pesquisa. Ela aumenta a chance e a quantidade, e os níveis 1, 4, 7 e 10 liberam itens e tesouros melhores.',
-    bonus: (n) => `${percent(supplyChance + n * supplyPerLevel)} de suprimento, ${percent(treasureDropChance + n * treasureDropPerLevel)} de tesouro${n ? `, ${percent(n * doublePerLevel)} de vir em dobro` : ''}`, costs: [5000, 12000, 22000, 38000, 60000],
+    bonus: (n) => `${percent(dropChances(n).supply)} de suprimento, ${percent(dropChances(n).treasure)} de tesouro${n ? `, ${percent(n * doublePerLevel)} de vir em dobro` : ''}`, costs: [5000, 12000, 22000, 38000, 60000],
     extra: [[90000, ['defeat', 100]], [130000, ['badges', 4]], [190000, ['hordes', 10]], [270000, ['champion', 1]], [380000, ['defeat', 750]]] },
   { id: 'mastery', type: 'expedicao', name: 'Domínio de expedição', description: 'Mais saque em todas as expedições.',
     bonus: (n) => `+${percent(n * masteryPerLevel)} de saque`, costs: [20000, 40000, 80000, 160000, 320000],
@@ -180,11 +182,17 @@ export function wildTreasureTier(research: number, wildLevel: number) {
   return Math.min(byResearch, byWild);
 }
 
+/** Chances de um selvagem derrotado deixar suprimento e tesouro, conforme o nível do Coletor. */
+export const dropChances = (research: number) => ({
+  supply: research ? supplyChance + research * supplyPerLevel : unresearchedSupplyChance,
+  treasure: research ? treasureDropChance + research * treasureDropPerLevel : unresearchedTreasureChance,
+});
+
 /** Sorteia o que um selvagem derrotado deixa: até um suprimento e até um tesouro. */
 export function rollDrops(research: number, wildLevel: number, random: Random): [item: string, quantity: number][] {
   const quantity = () => (random() < research * doublePerLevel ? 2 : 1);
   const found: [string, number][] = [];
-  if (random() < supplyChance + research * supplyPerLevel) found.push([rollSupply(research, random), quantity()]);
-  if (random() < treasureDropChance + research * treasureDropPerLevel) found.push([rollTreasure(1, wildTreasureTier(research, wildLevel), random), quantity()]);
+  if (random() < dropChances(research).supply) found.push([rollSupply(research, random), quantity()]);
+  if (random() < dropChances(research).treasure) found.push([rollTreasure(1, wildTreasureTier(research, wildLevel), random), quantity()]);
   return found;
 }

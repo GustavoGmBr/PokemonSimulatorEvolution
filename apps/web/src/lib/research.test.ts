@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  buyResearch, challengeDone, maxLevelOf, nextLevel, raiseIvs, readResearch, researches, rollDrops, dropPool,
+  buyResearch, challengeDone, maxLevelOf, nextLevel, raiseIvs, readResearch, researches, rollDrops, dropChances, dropPool,
   researchMoneyMultiplier, researchXpMultiplier,
 } from './research';
 import { createSave, loadSaves, restartJourney } from './journey-saves';
@@ -87,7 +87,9 @@ test('selvagens deixam suprimentos e tesouros sem pesquisa; o Coletor aumenta ch
     return Array.from({ length: 40000 }, () => rollDrops(level, wild, random)).flat();
   };
   const none = sample(0, 100), full = sample(10, 100);
-  assert.ok(none.length > 8000 && none.length < 12000);
+  // 5% de suprimento + 8% de tesouro sem pesquisa: cerca de 5.200 itens em 40.000 selvagens.
+  assert.ok(none.length > 4700 && none.length < 5700);
+  assert.deepEqual(dropChances(0), { supply: 0.05, treasure: 0.08 });
   assert.ok(full.length > none.length * 3);
   assert.ok(none.every(([, quantity]) => quantity === 1) && full.every(([, quantity]) => quantity === 2));
   const tier = (drops: [string, number][]) => Math.max(...drops.map(([item]) => getTreasure(item)?.tier ?? 0));

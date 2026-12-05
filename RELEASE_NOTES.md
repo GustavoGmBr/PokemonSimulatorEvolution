@@ -1,3 +1,7 @@
+## Pokémon Simulator Evolution 1.13.1
+
+- **Menos itens sem pesquisa:** sem o Coletor de campo, a chance de um selvagem derrotado deixar suprimento caiu de 10% para 5%, e de deixar tesouro, de 15% para 8%. Os níveis 1 a 10 do Coletor não mudaram.
+
 ## Pokémon Simulator Evolution 1.13.0
 
 - **Itens da mochila no mapa:** no mapa de selvagens, o botão **Equipe e itens** agora usa Poções, Revivers e curas de status direto na equipe. Escolha o item e clique em Usar no Pokémon; o botão só fica ativo onde o item faz efeito.
