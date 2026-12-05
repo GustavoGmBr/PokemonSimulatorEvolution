@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  buyResearch, challengeDone, maxLevelOf, nextLevel, raiseIvs, readResearch, researches, rollDrop, dropPool,
+  buyResearch, challengeDone, maxLevelOf, nextLevel, raiseIvs, readResearch, researches, rollDrops, dropPool,
   researchMoneyMultiplier, researchXpMultiplier,
 } from './research';
 import { createSave, loadSaves, restartJourney } from './journey-saves';
@@ -11,7 +11,10 @@ import { settleBattle, startWildBattle } from './battle/session';
 import { itemName } from './training';
 import { perfectIvs, seededRandom, statKeys } from './ivs';
 import type { GameState } from './game-state';
-import { startExpedition } from './expedition';
+import { rollLoot, startExpedition } from './expedition';
+import { destinations } from './expedition-save';
+import { getTreasure, sellAllTreasures, sellTreasure, treasures } from './treasures';
+import { itemLimit } from './shop';
 import { apply, newGame, withBoxed } from './test-game';
 
 const rich = (game: GameState, extra: Partial<GameState['progress']> = {}): GameState => ({ ...game, progress: { ...game.progress, money: 100_000_000, ...extra } });
@@ -76,20 +79,52 @@ test('brilhante, Shadow e IVs valem nos selvagens', () => {
   assert.equal(spawnNext(board, standing, population, undefined, roll)!.encounters[0]!.shiny, false);
 });
 
-test('Coletor: itens existem, a chance segue o nível e os melhores só vêm nos níveis altos', () => {
+test('selvagens deixam suprimentos e tesouros sem pesquisa; o Coletor aumenta chance, quantidade e qualidade', () => {
   for (const [item] of dropPool.flat()) assert.notEqual(itemName(item), item.replaceAll('-', ' '), item);
-  assert.equal(rollDrop(0, () => 0), null);
-  assert.equal(rollDrop(10, () => 0.41), null);
-  const random = seededRandom('itens');
-  const low = new Set(Array.from({ length: 3000 }, () => rollDrop(3, random)).filter(Boolean));
-  assert.deepEqual([...low].sort(), ['exp-candy-p', 'poke-ball', 'potion']);
-  const high = new Set(Array.from({ length: 5000 }, () => rollDrop(10, random)).filter(Boolean));
-  assert.equal(high.size, dropPool.flat().length);
+  assert.deepEqual(rollDrops(0, 100, () => 0.99), []);
+  const sample = (level: number, wild: number) => {
+    const random = seededRandom(`itens${level}:${wild}`);
+    return Array.from({ length: 40000 }, () => rollDrops(level, wild, random)).flat();
+  };
+  const none = sample(0, 100), full = sample(10, 100);
+  assert.ok(none.length > 8000 && none.length < 12000);
+  assert.ok(full.length > none.length * 3);
+  assert.ok(none.every(([, quantity]) => quantity === 1) && full.every(([, quantity]) => quantity === 2));
+  const tier = (drops: [string, number][]) => Math.max(...drops.map(([item]) => getTreasure(item)?.tier ?? 0));
+  assert.equal(tier(none), 1);
+  assert.equal(tier(full), 5);
+  assert.equal(tier(sample(10, 20)), 2);
+  assert.deepEqual([...new Set(none.map(([item]) => item).filter((item) => !getTreasure(item)))].sort(), ['exp-candy-p', 'poke-ball', 'potion']);
+});
+
+test('tesouros: os 20 itens, venda por unidade e de uma vez', () => {
+  assert.equal(treasures.length, 20);
+  for (const treasure of treasures) assert.equal(itemName(treasure.name), treasure.displayName);
+  const game = { ...newGame(0), progress: { ...newGame(0).progress, money: 0, bag: { nugget: 3, pearl: 150, potion: 2 } } };
+  const one = apply(game, sellTreasure('nugget', 1));
+  assert.equal(one.progress.money, 5000);
+  assert.equal(one.progress.bag.nugget, 2);
+  const all = apply(one, sellAllTreasures());
+  assert.equal(all.progress.money, 5000 + 10000 + 150000);
+  assert.deepEqual(all.progress.bag, { potion: 2 });
+  assert.equal(typeof sellTreasure('potion', 1)(all), 'string');
+  assert.equal(typeof sellAllTreasures()(all), 'string');
+  assert.equal(itemLimit('pearl'), 999);
+});
+
+test('todo destino de expedição traz tesouros dos seus níveis', () => {
+  const game = newGame(8);
+  for (const destination of destinations) {
+    const loot = rollLoot(game.progress, destination, false, 100, seededRandom(destination.id));
+    const found = loot.items.filter(([item]) => getTreasure(item));
+    assert.ok(found.reduce((sum, [, quantity]) => sum + quantity, 0) >= destination.treasure.count, destination.id);
+    for (const [item] of found) assert.ok(getTreasure(item)!.tier >= destination.treasure.from && getTreasure(item)!.tier <= destination.treasure.to);
+  }
 });
 
 test('o selvagem derrotado deixa itens e mais dinheiro; o resumo e o save conferem', () => {
-  const game = rich(newGame(8), { research: { drops: 10, money: 10 }, bag: {} });
-  const outcomes = Array.from({ length: 40 }, (_, index) => {
+  const game = rich(newGame(8), { research: { money: 10 }, bag: {} });
+  const outcomes = Array.from({ length: 60 }, (_, index) => {
     const encounter = { id: `e${index}`, species: 19, level: 20, shiny: false, ivs: perfectIvs() };
     const { state } = startWildBattle(game.collection.team, encounter, null);
     const ended = { ...state, phase: 'ended' as const, result: 'win' as const };
@@ -99,7 +134,6 @@ test('o selvagem derrotado deixa itens e mais dinheiro; o resumo e o save confer
     for (const [item, quantity] of first.outcome.drops) assert.equal(first.state.progress.bag[item], quantity);
     const plain = settleBattle({ ...game, progress: { ...game.progress, research: undefined } }, ended, {}, encounter.id, null);
     assert.equal(first.outcome.money, Math.floor(plain.outcome.money * 1.5));
-    assert.equal(plain.outcome.drops.length, 0);
     return first.outcome.drops.length;
   });
   assert.ok(outcomes.some((count) => count > 0));

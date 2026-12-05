@@ -6,7 +6,9 @@ import { normalizeDexSearch } from '@pokesim-evolution/data/pokedex';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ItemIcon } from '@/components/item-icon';
-import type { ChangeGame, GameState } from '@/lib/game-state';
+import type { ChangeGame, GameState, GameUpdate } from '@/lib/game-state';
+import { getTreasure, sellAllTreasures, sellTreasure, treasuresValue } from '@/lib/treasures';
+import { formatMoney } from './trainer-card';
 import { boxPokemon, type OwnedPokemon } from '@/lib/pokemon-collection';
 import { evolutionChoices, formChoices, itemName, trainingItems, usePokemonItem } from '@/lib/training';
 import { pokemonName } from './pokemon-ui';
@@ -42,11 +44,12 @@ export function TrainingActions({ pokemon, game, change, onlyItem, mode = 'all',
 }
 
 /** Divisórias da mochila: as mesmas categorias da Loja, mais "Treino" (doces, que a Loja não vende) e "Outros". */
-type BagTab = 'todos' | (typeof shopCategories)[number]['id'] | 'treino' | 'outros';
+type BagTab = 'todos' | (typeof shopCategories)[number]['id'] | 'treino' | 'tesouros' | 'outros';
 const tabs: readonly { id: BagTab; label: string }[] = [
   { id: 'todos', label: 'Tudo' },
   ...shopCategories,
   { id: 'treino', label: 'Treino' },
+  { id: 'tesouros', label: 'Tesouros' },
   { id: 'outros', label: 'Outros' },
 ];
 
@@ -64,6 +67,8 @@ const battleOnly: ReadonlySet<BagTab> = new Set(['captura', 'cura']);
 type BagItem = { name: string; label: string; description: string; tab: Exclude<BagTab, 'todos'>; quantity: number };
 
 function describe(name: string, quantity: number): BagItem {
+  const treasure = getTreasure(name);
+  if (treasure) return { name, quantity, tab: 'tesouros', label: treasure.displayName, description: `Tesouro: vende por ${formatMoney(treasure.value)} cada.` };
   const shop = getShopItem(name);
   const tab = shop?.category ?? (trainingItems.includes(name) ? 'treino' : 'outros');
   return {
@@ -79,6 +84,18 @@ export default function InventoryScreen({ game, change }: { game: GameState; cha
   const [selected, setSelected] = useState('');
   const [uid, setUid] = useState('');
   const bag = game.progress.bag;
+  const [confirming, setConfirming] = useState(false);
+  const [sale, setSale] = useState('');
+  function sell(update: GameUpdate) {
+    const before = game.progress.money;
+    let earned = 0;
+    const problem = change((state) => {
+      const next = update(state);
+      if (typeof next !== 'string') earned = next.progress.money - before;
+      return next;
+    });
+    setSale(problem ?? `Venda feita: +${formatMoney(earned)}.`);
+  }
 
   const items = useMemo(() => Object.entries(bag).filter(([, quantity]) => quantity > 0)
     .map(([name, quantity]) => describe(name, quantity)).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')), [bag]);
@@ -105,6 +122,14 @@ export default function InventoryScreen({ game, change }: { game: GameState; cha
           {label}<span className="bag-count">{counts[id] ?? 0}</span>
         </button>)}
       </div>
+      {treasuresValue(bag) > 0 && <div className="mb-2 flex flex-wrap items-center gap-2">
+        {confirming ? <>
+          <span className="text-sm">Vender todos os tesouros por {formatMoney(treasuresValue(bag))}?</span>
+          <Button size="sm" onClick={() => { sell(sellAllTreasures()); setConfirming(false); }}>Vender tudo</Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button>
+        </> : <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>Vender todos os tesouros · {formatMoney(treasuresValue(bag))}</Button>}
+      </div>}
+      {sale && <p role="status" className="mb-2 text-sm">{sale}</p>}
       <label className="bag-search">
         <Search aria-hidden="true" />
         <Input type="search" aria-label="Pesquisar na mochila" placeholder="Pesquisar em toda a mochila…" value={query}
@@ -141,7 +166,12 @@ export default function InventoryScreen({ game, change }: { game: GameState; cha
           </div>
         </div>
         {current.description && <p className="text-sm">{current.description}</p>}
-        {battleOnly.has(current.tab) ? <p className="text-xs text-muted-foreground">
+        {current.tab === 'tesouros' ? <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => sell(sellTreasure(current.name, 1))}>Vender 1</Button>
+          {current.quantity > 1 && <Button size="sm" onClick={() => sell(sellTreasure(current.name, current.quantity))}>
+            Vender os {current.quantity} · {formatMoney(getTreasure(current.name)!.value * current.quantity)}
+          </Button>}
+        </div> : battleOnly.has(current.tab) ? <p className="text-xs text-muted-foreground">
           {current.tab === 'captura' ? 'Poké Bolas são usadas durante as batalhas com Pokémon selvagens.' : 'Itens de cura são usados em batalha. A equipe se recupera ao fim do combate.'}
         </p> : <>
           <label className="grid gap-1 text-sm">Pokémon

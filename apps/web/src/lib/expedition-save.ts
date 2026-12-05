@@ -6,28 +6,29 @@ export type Stacks = readonly (readonly [item: string, quantity: number])[];
 export type Destination = {
   id: string; name: string; minutes: number; badges: number; kantoChampion?: boolean; max: number; minLevel: number;
   type?: { id: string; count: number }; power: number; money: number; items: Stacks;
-  rare: { item: string; quantity: number; chance: number }; shiny?: boolean; shadow?: boolean; doubleCatch?: boolean;
+  rare: { item: string; quantity: number; chance: number }; /** tesouros: quantos (com saque de 100%) e de quais níveis */
+  treasure: { count: number; from: number; to: number }; shiny?: boolean; shadow?: boolean; doubleCatch?: boolean;
 };
 
 export const destinations: readonly Destination[] = [
   { id: 'vale', name: 'Vale Verdejante', minutes: 10, badges: 1, max: 5, minLevel: 1, power: 200, money: 600,
-    items: [['poke-ball', 5], ['great-ball', 2]], rare: { item: 'exp-candy-m', quantity: 1, chance: 0.08 } },
+    items: [['poke-ball', 5], ['great-ball', 2]], treasure: { count: 3, from: 1, to: 1 }, rare: { item: 'exp-candy-m', quantity: 1, chance: 0.08 } },
   { id: 'mata', name: 'Mata Secreta', minutes: 15, badges: 2, max: 8, minLevel: 15, type: { id: 'grass', count: 3 }, power: 600, money: 1200,
-    items: [['super-potion', 3], ['exp-candy-p', 4]], rare: { item: 'exp-candy-g', quantity: 1, chance: 0.08 } },
+    items: [['super-potion', 3], ['exp-candy-p', 4]], treasure: { count: 4, from: 1, to: 1 }, rare: { item: 'exp-candy-g', quantity: 1, chance: 0.08 } },
   { id: 'caverna', name: 'Caverna Ardente', minutes: 20, badges: 3, max: 10, minLevel: 20, type: { id: 'fire', count: 4 }, power: 900, money: 2000,
-    items: [['exp-candy-m', 4]], rare: { item: 'essence', quantity: 1, chance: 0.1 } },
+    items: [['exp-candy-m', 4]], treasure: { count: 3, from: 1, to: 2 }, rare: { item: 'essence', quantity: 1, chance: 0.1 } },
   { id: 'deserto', name: 'Santuário do Deserto', minutes: 25, badges: 4, max: 15, minLevel: 28, type: { id: 'ground', count: 6 }, power: 1700, money: 3200,
-    items: [['ultra-ball', 8]], rare: { item: 'stone', quantity: 1, chance: 0.1 } },
+    items: [['ultra-ball', 8]], treasure: { count: 2, from: 2, to: 2 }, rare: { item: 'stone', quantity: 1, chance: 0.1 } },
   { id: 'gruta', name: 'Gruta Gélida', minutes: 30, badges: 5, max: 20, minLevel: 34, type: { id: 'ice', count: 8 }, power: 2800, money: 4500,
-    items: [['revive', 3], ['exp-candy-m', 6]], rare: { item: 'rare-candy', quantity: 1, chance: 0.12 } },
+    items: [['revive', 3], ['exp-candy-m', 6]], treasure: { count: 3, from: 2, to: 2 }, rare: { item: 'rare-candy', quantity: 1, chance: 0.12 } },
   { id: 'ilha', name: 'Ilha das Marés', minutes: 35, badges: 6, max: 25, minLevel: 40, type: { id: 'water', count: 10 }, power: 4000, money: 7000,
-    items: [['ultra-ball', 12], ['hyper-potion', 6]], rare: { item: 'max-revive', quantity: 1, chance: 0.15 }, shiny: true },
+    items: [['ultra-ball', 12], ['hyper-potion', 6]], treasure: { count: 3, from: 2, to: 3 }, rare: { item: 'max-revive', quantity: 1, chance: 0.15 }, shiny: true },
   { id: 'usina', name: 'Usina Abandonada', minutes: 40, badges: 7, max: 30, minLevel: 45, type: { id: 'electric', count: 12 }, power: 5500, money: 10000,
-    items: [['essence', 4], ['exp-candy-g', 4]], rare: { item: 'exp-candy-gg', quantity: 1, chance: 0.15 }, shiny: true },
+    items: [['essence', 4], ['exp-candy-g', 4]], treasure: { count: 2, from: 3, to: 3 }, rare: { item: 'exp-candy-gg', quantity: 1, chance: 0.15 }, shiny: true },
   { id: 'assombrada', name: 'Torre Assombrada', minutes: 50, badges: 8, max: 40, minLevel: 52, type: { id: 'ghost', count: 16 }, power: 8500, money: 16000,
-    items: [['exp-candy-g', 6], ['rare-candy', 2]], rare: { item: 'rare-candy', quantity: 3, chance: 0.18 }, shiny: true, shadow: true, doubleCatch: true },
+    items: [['exp-candy-g', 6], ['rare-candy', 2]], treasure: { count: 2, from: 3, to: 4 }, rare: { item: 'rare-candy', quantity: 3, chance: 0.18 }, shiny: true, shadow: true, doubleCatch: true },
   { id: 'ninho', name: 'Ninho do Dragão', minutes: 60, badges: 8, kantoChampion: true, max: 50, minLevel: 60, type: { id: 'dragon', count: 12 }, power: 12000, money: 25000,
-    items: [['rare-candy', 5], ['essence', 5], ['exp-candy-gg', 2]], rare: { item: 'master-ball', quantity: 1, chance: 0.05 }, shiny: true, shadow: true, doubleCatch: true },
+    items: [['rare-candy', 5], ['essence', 5], ['exp-candy-gg', 2]], treasure: { count: 2, from: 3, to: 5 }, rare: { item: 'master-ball', quantity: 1, chance: 0.05 }, shiny: true, shadow: true, doubleCatch: true },
 ];
 
 export const getDestination = (id: string) => destinations.find((entry) => entry.id === id);

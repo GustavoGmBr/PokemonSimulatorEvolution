@@ -3,12 +3,13 @@ import { getShopItem } from '@pokesim-evolution/data/shop-items';
 import { MAX_STACK, PREMIER_BALL, PREMIER_EVERY, UNIQUE_ITEMS } from './battle/items';
 import type { GameUpdate } from './game-state';
 import type { Bag } from './journey-saves';
+import { getTreasure, treasureStack } from './treasures';
 
 /** Itens e quantidades escolhidos para comprar (pelo nome do item). */
 export type Cart = Record<string, number>;
 
 /** Quantos de um item cabem na mochila: amuletos e afins, só um; o resto, até 99. */
-export const itemLimit = (name: string) => (UNIQUE_ITEMS.has(name) ? 1 : MAX_STACK);
+export const itemLimit = (name: string) => (UNIQUE_ITEMS.has(name) ? 1 : getTreasure(name) ? treasureStack : MAX_STACK);
 
 export function cartLines(cart: Cart) {
   return Object.entries(cart).flatMap(([name, quantity]) => {

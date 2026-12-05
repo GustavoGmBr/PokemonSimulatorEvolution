@@ -52,7 +52,7 @@ export default function ResearchScreen({ game, change }: { game: GameState; chan
                 })}
               </ol>
               <p className="mission-level">Nível {level} de {maxLevelOf(research)} · {research.costs.length} liberados + {research.extra.length} extras</p>
-              <p className="text-sm">Agora: <strong>{level ? research.bonus(level) : 'sem bônus'}</strong>{next && <> · próximo: <strong>{research.bonus(level + 1)}</strong></>}</p>
+              <p className="text-sm">Agora: <strong>{level || research.id === 'drops' ? research.bonus(level) : 'sem bônus'}</strong>{next && <> · próximo: <strong>{research.bonus(level + 1)}</strong></>}</p>
               {next?.challenge && (
                 <div className="research-challenge" data-done={!locked || undefined}>
                   <span>{locked ? <Lock aria-hidden="true" /> : <Check aria-hidden="true" />}{challengeText(next.challenge)} ({challengeValue(progress, next.challenge)}/{next.challenge[1]})</span>

@@ -5,6 +5,7 @@ import {
   receiveWaiting, regionBonus, rewardSpecies, rollLoot, startExpedition,
 } from './expedition';
 import { buyResearch } from './research';
+import { getTreasure } from './treasures';
 import { guardExpedition } from './expedition-lock';
 import { readExpedition } from './expedition-save';
 import { sellPokemon } from './market';
@@ -131,8 +132,9 @@ test('Pokémon, brilhantes e Shadows só onde estão liberados', () => {
 test('modo difícil troca os prêmios comuns pelo principal em dobro', () => {
   const progress = newGame(8).progress;
   const hard = rollLoot(progress, getDestination('vale')!, true, 100, seeded(0.999));
-  assert.deepEqual(hard.items, [['poke-ball', 10]]);
-  assert.deepEqual(rollLoot(progress, getDestination('vale')!, false, 100, seeded(0.999)).items, [['poke-ball', 5], ['great-ball', 2]]);
+  const supplies = (items: [string, number][]) => items.filter(([item]) => !getTreasure(item));
+  assert.deepEqual(supplies(hard.items), [['poke-ball', 10]]);
+  assert.deepEqual(supplies(rollLoot(progress, getDestination('vale')!, false, 100, seeded(0.999)).items), [['poke-ball', 5], ['great-ball', 2]]);
 });
 
 test('Pokémon da recompensa contam na Pokédex, não nas missões, e esperam se não houver vaga', () => {

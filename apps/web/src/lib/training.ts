@@ -8,6 +8,7 @@ import { boxPokemon, getAt, locate, updatePokemon, type OwnedPokemon } from './p
 import { expForLevel, levelForExp } from './battle/experience';
 import { isUsableMove, levelUpMoves } from './battle/pokemon';
 import { isBattleFormName } from './battle-form-names';
+import { getTreasure } from './treasures';
 import type { BattleForm, FormKind } from './battle/transform';
 import { levelCapOf } from './wild';
 import { recordEvolution } from './missions';
@@ -21,7 +22,7 @@ const essences = ['iv-hp', 'iv-attack', 'iv-defense', 'iv-special-attack', 'iv-s
 export const trainingItems = ['rare-candy', ...Object.keys(candies), ...essences, 'shiny-stone'];
 const extraNames: Record<string, string> = { 'rare-candy': 'Doce Raro', 'exp-candy-p': 'Doce EXP P', 'exp-candy-m': 'Doce EXP M',
   'exp-candy-g': 'Doce EXP G', 'exp-candy-gg': 'Doce EXP GG', 'shiny-stone': 'Pedra Brilhante' };
-export const itemName = (id: string) => getShopItem(id)?.displayName ?? getBattleItem(id)?.displayName ?? extraNames[id] ?? id.replaceAll('-', ' ');
+export const itemName = (id: string) => getTreasure(id)?.displayName ?? getShopItem(id)?.displayName ?? getBattleItem(id)?.displayName ?? extraNames[id] ?? id.replaceAll('-', ' ');
 export const formOf = (pokemon: Pick<OwnedPokemon, 'species' | 'form'>) => catalog.forms[pokemon.species]?.find(({ name }) => name === pokemon.form);
 /** As formas de batalha (Mega, Primal, G-Max) que este Pokémon já liberou e que a espécie atual tem. */
 export function battleFormsOf(pokemon: Pick<OwnedPokemon, 'species' | 'unlocked'>): BattleForm[] {

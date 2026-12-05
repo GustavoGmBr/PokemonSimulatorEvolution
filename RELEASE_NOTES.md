@@ -1,3 +1,13 @@
+## Pokémon Simulator Evolution 1.12.0
+
+- **Novidade: tesouros para vender.** São 20 itens, do Tiny Mushroom (₽ 250) à Relic Crown (₽ 300.000). Venda na Mochila, aba Tesouros, um por um ou todos de uma vez. O preço é fixo e a mochila guarda até 999 de cada.
+
+- **Selvagens deixam itens desde o começo:** sem nenhuma pesquisa, cada selvagem derrotado tem 10% de chance de deixar um suprimento (Poké Bola, Poção ou doce de XP) e 15% de deixar um tesouro. Os tesouros mais caros também dependem do nível do selvagem (30, 50 e 70).
+
+- **Coletor de campo mudou:** agora aumenta a chance (até 50% de suprimento e 35% de tesouro) e a quantidade (até sempre em dobro), e os níveis 1, 4, 7 e 10 liberam itens e tesouros melhores.
+
+- **Expedições trazem tesouros:** todo destino devolve alguns, mais valiosos nos destinos mais difíceis. A quantidade cresce com o saque do grupo.
+
 ## Pokémon Simulator Evolution 1.11.0
 
 - **Dinheiro dos selvagens conforme a força:** o valor deixou de depender só do nível. Espécies fracas rendem menos e fortes rendem mais (no nível 100: Rattata ₽ 283, Pikachu ₽ 452, Charizard ₽ 1.262, Mewtwo ₽ 3.072), e lendários e míticos têm mais 50%. Vale também para cada membro de horda. Treinadores, ginásios, torneios e chefes não mudaram.

@@ -12,6 +12,7 @@ import type { OwnedPokemon } from '@/lib/pokemon-collection';
 import { itemName } from '@/lib/training';
 import { PokemonPicker } from './pokemon-picker';
 import { PokemonMarks, PokemonSprite, pokemonName } from './pokemon-ui';
+import { treasures } from '@/lib/treasures';
 import { formatMoney } from './trainer-card';
 import '@/styles/shop.css';
 import '@/styles/missions.css';
@@ -26,6 +27,10 @@ function durationText(ms: number) {
   const seconds = Math.round(ms / 1000);
   return `${Math.floor(seconds / 60)} min${seconds % 60 ? ` ${seconds % 60} s` : ''}`;
 }
+const treasureRange = (from: number, to: number) => {
+  const values = treasures.filter((treasure) => treasure.tier >= from && treasure.tier <= to).map(({ value }) => value);
+  return `${formatMoney(Math.min(...values))} a ${formatMoney(Math.max(...values))}`;
+};
 const percentText = (value: number) => `${Math.round(value * 100)}%`;
 
 function clock(ms: number) {
@@ -188,6 +193,7 @@ export default function ExpeditionScreen({ game, change }: Props) {
                     {formatMoney(entry.money)} · {entry.items.map(([item, quantity]) => `${quantity}× ${label(item)}`).join(', ')} · raro: {entry.rare.quantity}× {label(entry.rare.item)} ({percentText(rareChance(entry, game.progress))})
                     {entry.shadow ? ' · brilhantes e Shadows' : entry.shiny ? ' · brilhantes' : ''}
                   </p>
+                  <p className="text-sm text-muted-foreground">Tesouros: {entry.treasure.count} para vender, de {treasureRange(entry.treasure.from, entry.treasure.to)} cada</p>
                   <Button variant="outline" disabled={!unlocked} aria-pressed={entry.id === destination.id}
                     onClick={() => { setDestinationId(entry.id); setSelected([]); }}>{unlocked ? 'Escolher' : lockText(entry)}</Button>
                 </article>

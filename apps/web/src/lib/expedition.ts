@@ -8,6 +8,7 @@ import { capture, type GameState, type GameUpdate } from './game-state';
 import { ivStars, maxIv, perfectIvs, rollIvs, statKeys, type IvStars, type Ivs, type Random } from './ivs';
 import { boxPokemon, createPokemon, updatePokemon, type OwnedPokemon } from './pokemon-collection';
 import { teamCombatants } from './battle/session';
+import { rollTreasure } from './treasures';
 import { masteryPerLevel, raiseIvs, researchLevel, researchMoneyMultiplier, researchShadowMultiplier, researchShinyMultiplier, researchTimeMultiplier, trainingXp, treasurePerLevel, type Research } from './research';
 import { addExperience, formOf, itemName } from './training';
 import { completedGenerations, extraShadowOf, extraShinyOf, levelCapOf, shadowChance, shinyChance, unlockedRegions, wildBadges } from './wild';
@@ -189,10 +190,16 @@ export function rollLoot(progress: Progress, destination: Destination, hard: boo
     rare = resolve(destination.rare.item, random);
     items.set(rare, (items.get(rare) ?? 0) + destination.rare.quantity);
   }
+  const pokemon = rollPokemon(progress, destination, hard, percent, random);
+  const { count, from, to } = destination.treasure;
+  for (let unit = Math.max(1, Math.round(count * factor)); unit > 0; unit -= 1) {
+    const name = rollTreasure(from, to, random);
+    items.set(name, (items.get(name) ?? 0) + 1);
+  }
   return {
     percent, money: Math.round(destination.money * factor * researchMoneyMultiplier(progress)), items: [...items], rare,
     xp: Math.round(trainingXp[researchLevel(progress, 'training') as 0]! * (destination.minutes / 10)),
-    pokemon: rollPokemon(progress, destination, hard, percent, random),
+    pokemon,
   };
 }
 

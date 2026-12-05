@@ -23,7 +23,7 @@ import { statsOf } from './pokemon';
 import { recordDefeat, recordSimple } from '../missions';
 import { earn } from '../rewards';
 import { amuletCoinOf, withAmuletCoin } from '../charms';
-import { researchLevel, researchMoneyMultiplier, rollDrop } from '../research';
+import { researchLevel, researchMoneyMultiplier, rollDrops } from '../research';
 import { seededRandom } from '../ivs';
 import { itemLimit } from '../shop';
 import { battleFormsOf, formOf, speciesBattleForms } from '../training';
@@ -296,7 +296,7 @@ export interface BattleOutcome {
   /** Morte permanente: nomes dos Pokémon derrotados que foram apagados. */
   lost: string[];
   fainted: string[];
-  /** itens deixados pelos selvagens (Pesquisa de Coleta) */
+  /** itens e tesouros deixados pelos selvagens */
   drops: [item: string, quantity: number][];
   /** Morte permanente: não sobrou nenhum Pokémon, então o save será apagado. */
   gameOver: boolean;
@@ -353,15 +353,17 @@ export function settleBattle(game: GameState, battle: BattleState, bag: Bag, enc
     ? (encounterId === null ? opponentReward : battle.horde ? hordeDefeated.reduce((sum, c) => sum + wildReward(c.level, c.speciesId), 0) : wildReward(foe.level, foe.speciesId))
     : 0;
   const money = withAmuletCoin(combatMoney, amuletCoinOf(game.progress) * researchMoneyMultiplier(game.progress));
-  // Coletor de campo: itens deixados pelos selvagens derrotados. O sorteio é fixo por encontro, para o resumo e o save conferirem.
+  // Itens e tesouros deixados pelos selvagens derrotados. O sorteio é fixo por encontro, para o resumo e o save conferirem.
   const drops = new Map<string, number>();
   const finalBag: Bag = { ...bag };
   if (encounterId && result === 'win') {
     (battle.horde ? hordeDefeated : [foe]).forEach((member, index) => {
-      const item = rollDrop(researchLevel(game.progress, 'drops'), seededRandom(`${encounterId}:${index}:${member.speciesId}:${member.level}`));
-      if (!item || (finalBag[item] ?? 0) >= itemLimit(item)) return;
-      finalBag[item] = (finalBag[item] ?? 0) + 1;
-      drops.set(item, (drops.get(item) ?? 0) + 1);
+      for (const [item, quantity] of rollDrops(researchLevel(game.progress, 'drops'), member.level, seededRandom(`${encounterId}:${index}:${member.speciesId}:${member.level}`))) {
+        const added = Math.min(quantity, itemLimit(item) - (finalBag[item] ?? 0));
+        if (added <= 0) continue;
+        finalBag[item] = (finalBag[item] ?? 0) + added;
+        drops.set(item, (drops.get(item) ?? 0) + added);
+      }
     });
   }
   const progress = {

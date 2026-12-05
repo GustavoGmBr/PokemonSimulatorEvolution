@@ -4,6 +4,7 @@ import challenges from '@pokesim-evolution/data/challenges';
 import type { GameState, GameUpdate } from './game-state';
 import type { JourneyProgress } from './journey-saves';
 import { statKeys, maxIv, type Ivs, type Random } from './ivs';
+import { rollTreasure } from './treasures';
 
 export const researchTypes = [
   { id: 'batalha', name: 'Batalha' },
@@ -55,7 +56,12 @@ export const trainingXp = [0, 5000, 10000, 15000, 20000, 25000] as const;
 export const xpPerLevel = 0.05;
 export const moneyPerLevel = 0.05;
 export const rarePerLevel = 0.1;
-export const dropPerLevel = 0.04;
+/** Sem pesquisa, o selvagem derrotado já pode deixar um suprimento e um tesouro; o Coletor aumenta a chance e a quantidade. */
+export const supplyChance = 0.1;
+export const supplyPerLevel = 0.04;
+export const treasureDropChance = 0.15;
+export const treasureDropPerLevel = 0.02;
+export const doublePerLevel = 0.1;
 export const masteryPerLevel = 0.07;
 export const treasurePerLevel = 0.02;
 export const speedPerLevel = 0.05;
@@ -76,8 +82,9 @@ export const researches = [
   { id: 'genetics', type: 'captura', name: 'Genética', description: 'Selvagens e Pokémon de expedição nascem com IVs melhores: sobe o menor valor possível de cada atributo.',
     bonus: (n) => (n ? `nenhum IV abaixo de ${n}` : 'IVs de 0 a 31'), costs: [20000, 40000, 65000, 100000, 150000],
     extra: [[220000, ['captures', 150]], [300000, ['badges', 6]], [420000, ['champion', 1]], [580000, ['dex', 200]], [800000, ['defeat', 1000]]] },
-  { id: 'drops', type: 'coleta', name: 'Coletor de campo', description: 'Selvagens derrotados podem deixar Poké Bolas, itens de cura ou doces de XP. Níveis altos trazem itens melhores.',
-    bonus: (n) => `${percent(n * dropPerLevel)} de chance de item por selvagem`, costs: [5000, 12000, 22000, 38000, 60000],
+  { id: 'drops', type: 'coleta', name: 'Coletor de campo',
+    description: 'Selvagens derrotados deixam suprimentos e tesouros mesmo sem pesquisa. Ela aumenta a chance e a quantidade, e os níveis 1, 4, 7 e 10 liberam itens e tesouros melhores.',
+    bonus: (n) => `${percent(supplyChance + n * supplyPerLevel)} de suprimento, ${percent(treasureDropChance + n * treasureDropPerLevel)} de tesouro${n ? `, ${percent(n * doublePerLevel)} de vir em dobro` : ''}`, costs: [5000, 12000, 22000, 38000, 60000],
     extra: [[90000, ['defeat', 100]], [130000, ['badges', 4]], [190000, ['hordes', 10]], [270000, ['champion', 1]], [380000, ['defeat', 750]]] },
   { id: 'mastery', type: 'expedicao', name: 'Domínio de expedição', description: 'Mais saque em todas as expedições.',
     bonus: (n) => `+${percent(n * masteryPerLevel)} de saque`, costs: [20000, 40000, 80000, 160000, 320000],
@@ -148,18 +155,36 @@ export function raiseIvs(ivs: Ivs, minimum: number): Ivs {
   return Object.fromEntries(statKeys.map((key) => [key, minimum + Math.floor((ivs[key] * (maxIv + 1 - minimum)) / (maxIv + 1))])) as Ivs;
 }
 
-/** Itens que o Coletor pode achar, por categoria, com o nível da pesquisa a partir do qual aparecem. */
+/** Suprimentos por categoria, com o nível do Coletor a partir do qual aparecem. */
 export const dropPool: readonly (readonly (readonly [item: string, level: number])[])[] = [
-  [['poke-ball', 1], ['great-ball', 4], ['ultra-ball', 7]],
-  [['potion', 1], ['super-potion', 4], ['revive', 4], ['hyper-potion', 7], ['max-revive', 10]],
-  [['exp-candy-p', 1], ['exp-candy-m', 4], ['exp-candy-g', 7], ['exp-candy-gg', 10]],
+  [['poke-ball', 0], ['great-ball', 4], ['ultra-ball', 7]],
+  [['potion', 0], ['super-potion', 4], ['revive', 4], ['hyper-potion', 7], ['max-revive', 10]],
+  [['exp-candy-p', 0], ['exp-candy-m', 4], ['exp-candy-g', 7], ['exp-candy-gg', 10]],
 ];
 
-/** Sorteia o item (ou nenhum) deixado por um selvagem derrotado. Dentro da categoria, os itens melhores são mais raros. */
-export function rollDrop(level: number, random: Random): string | null {
-  if (level <= 0 || random() >= level * dropPerLevel) return null;
+function rollSupply(level: number, random: Random): string {
   const category = dropPool[Math.floor(random() * dropPool.length)]!.filter(([, from]) => level >= from);
+  // Dentro da categoria, os itens melhores são mais raros.
   const weights = category.map(([, from]) => (from >= 10 ? 1 : from >= 7 ? 2 : from >= 4 ? 4 : 8));
   let at = random() * weights.reduce((sum, weight) => sum + weight, 0);
   return category.find((_, index) => (at -= weights[index]!) < 0)?.[0] ?? category[0]![0];
+}
+
+/**
+ * O melhor tesouro que um selvagem pode deixar: depende do nível do Coletor e também do nível do selvagem, para que
+ * farmar Pokémon fracos não renda relíquias.
+ */
+export function wildTreasureTier(research: number, wildLevel: number) {
+  const byResearch = research >= 10 ? 5 : research >= 7 ? 4 : research >= 4 ? 3 : research >= 1 ? 2 : 1;
+  const byWild = wildLevel >= 70 ? 5 : wildLevel >= 50 ? 4 : wildLevel >= 30 ? 3 : 2;
+  return Math.min(byResearch, byWild);
+}
+
+/** Sorteia o que um selvagem derrotado deixa: até um suprimento e até um tesouro. */
+export function rollDrops(research: number, wildLevel: number, random: Random): [item: string, quantity: number][] {
+  const quantity = () => (random() < research * doublePerLevel ? 2 : 1);
+  const found: [string, number][] = [];
+  if (random() < supplyChance + research * supplyPerLevel) found.push([rollSupply(research, random), quantity()]);
+  if (random() < treasureDropChance + research * treasureDropPerLevel) found.push([rollTreasure(1, wildTreasureTier(research, wildLevel), random), quantity()]);
+  return found;
 }
