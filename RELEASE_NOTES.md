@@ -1,3 +1,9 @@
+## Pokémon Simulator Evolution 1.13.0
+
+- **Itens da mochila no mapa:** no mapa de selvagens, o botão **Equipe e itens** agora usa Poções, Revivers e curas de status direto na equipe. Escolha o item e clique em Usar no Pokémon; o botão só fica ativo onde o item faz efeito.
+
+- A cura paga de ₽ 500 continua disponível.
+
 ## Pokémon Simulator Evolution 1.12.0
 
 - **Novidade: tesouros para vender.** São 20 itens, do Tiny Mushroom (₽ 250) à Relic Crown (₽ 300.000). Venda na Mochila, aba Tesouros, um por um ou todos de uma vez. O preço é fixo e a mochila guarda até 999 de cada.

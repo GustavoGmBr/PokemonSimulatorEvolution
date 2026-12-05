@@ -546,7 +546,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
                   {settled.outcome.money > 0 && <li>Você ganhou ₽ {settled.outcome.money.toLocaleString('pt-BR')}.</li>}
                   {settled.outcome.drops.length > 0 && <li>Itens encontrados: {settled.outcome.drops.map(([item, quantity]) => `${quantity}× ${itemName(item)}`).join(', ')}.</li>}
                   {settled.outcome.levels.map((entry) => <li key={entry.name}>{entry.name} chegou ao nível {entry.level}.</li>)}
-                  {settled.outcome.fainted.length > 0 && battle.kind === 'wild' && game.progress.mode !== 'permadeath' && <li>Desmaiados: {settled.outcome.fainted.join(', ')}. Cure-os no Centro Pokémon ou no mapa por ₽ 500.</li>}
+                  {settled.outcome.fainted.length > 0 && battle.kind === 'wild' && game.progress.mode !== 'permadeath' && <li>Desmaiados: {settled.outcome.fainted.join(', ')}. Cure-os no Centro Pokémon, ou no mapa com um Reviver ou por ₽ 500.</li>}
                   {settled.outcome.lost.map((name) => <li key={name} className="battle-error">{name} foi derrotado e perdido para sempre.</li>)}
                   {settled.outcome.gameOver && <li className="battle-error">Todos os seus Pokémon foram derrotados. O save será apagado.</li>}
                   {battle.kind === 'trainer' && !tower && game.progress.mode !== 'permadeath' && <li>Sua equipe foi curada.</li>}

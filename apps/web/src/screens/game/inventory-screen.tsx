@@ -172,7 +172,7 @@ export default function InventoryScreen({ game, change }: { game: GameState; cha
             Vender os {current.quantity} · {formatMoney(getTreasure(current.name)!.value * current.quantity)}
           </Button>}
         </div> : battleOnly.has(current.tab) ? <p className="text-xs text-muted-foreground">
-          {current.tab === 'captura' ? 'Poké Bolas são usadas durante as batalhas com Pokémon selvagens.' : 'Itens de cura são usados em batalha. A equipe se recupera ao fim do combate.'}
+          {current.tab === 'captura' ? 'Poké Bolas são usadas durante as batalhas com Pokémon selvagens.' : 'Itens de cura são usados em batalha ou no mapa de selvagens, no botão Equipe e itens.'}
         </p> : <>
           <label className="grid gap-1 text-sm">Pokémon
             <select className="rounded-md border p-2" value={target?.uid ?? ''} onChange={(event) => setUid(event.target.value)}>

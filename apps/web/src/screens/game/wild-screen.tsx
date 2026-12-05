@@ -799,7 +799,7 @@ export default function WildScreen({ save, game, change }: Props) {
             </div>
             <div className="wild-top-actions">
               <Button variant="secondary" disabled={Boolean(fighting)} onClick={() => setTeamOpen(true)}>
-                <Users aria-hidden="true" /> Equipe
+                <Users aria-hidden="true" /> Equipe e itens
               </Button>
               <Button variant="secondary" disabled={progress.money < fieldHealCost || Boolean(fighting)}
                 onClick={() => setMessage(change(healTeamInField) ?? 'Sua equipe foi curada no mapa por ₽ 500.')}>
