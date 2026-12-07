@@ -1,3 +1,11 @@
+## Pokémon Simulator Evolution 1.15.2
+
+- **Mapas mais cheios, com a régua dos ginásios menor:** a régua agora libera de 6 a 12 Pokémon soltos ao mesmo tempo e de 16 a 36 no total por mapa. O resto vem de duas pesquisas novas, na aba **Mapa**: **Enxame** (+2 soltos ao mesmo tempo por nível) e **Reforço de população** (+6 Pokémon por mapa por nível). No nível máximo chegam a 30 soltos e 90 no total.
+- **Mercado reformulado:** como todas as espécies agora nascem nos mapas, o Mercado vende o que o mapa não dá. Todo começo de hora há ofertas **premium** com qualidade garantida (3 perfeitas 4★, 3 brilhantes e 2 Shadow), e o preço sobe de acordo. A nova aba **Encomendas** deixa você escolher a espécie e a qualidade (Comum 2★+, Boa 3★+, Perfeita 4★): ₽ 3.000 a ₽ 10.000 na espécie base conforme a evolução, e ₽ 60.000 nos raros. O bloqueio por região (preço dobrado) foi removido. Vender continua igual.
+- **Cinco pesquisas de Mercado:** Negociação (-3% no preço por nível), Valorização (+5% na venda por nível), Estoque ampliado (+1 oferta premium por nível), Renovação barata (renovar custa até ₽ 500) e Colecionador (ofertas de Pokémon raros).
+- **Nascem mais rápido:** um Pokémon novo aparece a cada 1 a 2,5 segundos quando há vaga (antes, a cada 3 a 6 segundos), então o mapa enche logo ao entrar.
+- **Tamanho dos Pokémon no mapa pela espécie:** antes todos ocupavam a mesma caixa, então desenhos pequenos dentro do quadro (como o Steelix) pareciam minúsculos e outros pareciam enormes. Agora cada sprite é medido e o tamanho na tela segue a altura real da espécie: Steelix, Onix e Wailord grandes; Rattata, Pikachu e Caterpie pequenos. Vale também para o seu companheiro.
+
 ## Pokémon Simulator Evolution 1.15.1
 
 - **Os nove mapas receberam acabamento visual:** cada bioma ganhou texturas, paleta e detalhes próprios nas construções. O Litoral tem águas rasas e um píer mais definido, a Mina tem trilhos nos corredores e o Complexo Tecnológico ganhou sinalização no piso e painéis solares.

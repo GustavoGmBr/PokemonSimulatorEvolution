@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@/components/ui/input';
 import { onCollection, type ChangeGame, type GameState } from '@/lib/game-state';
 import { maxIv, maxTotalIv, ivQuality, starText, statKeys, statLabels as ivLabels } from '@/lib/ivs';
-import { pokemonValue, sellPokemon } from '@/lib/market';
+import { pokemonValue, salesMultiplier, sellPokemon } from '@/lib/market';
 import {
   companionOf, getAt, locate, maxNicknameLength, move, sendToPc, setCompanion, setFavorite, setNickname, withdraw,
   type Collection, type Result,
@@ -207,7 +207,7 @@ export default function PokemonPanel({ uid, state, change, onClose, onOpenPokede
 
           {confirmSell ? (
             <div className="pc-confirm" role="alertdialog" aria-label="Confirmar venda">
-              <span>Vender {pokemonName(pokemon)} por {formatMoney(pokemonValue(pokemon))}? Isso não pode ser desfeito.</span>
+              <span>Vender {pokemonName(pokemon)} por {formatMoney(pokemonValue(pokemon, salesMultiplier(state.progress)))}? Isso não pode ser desfeito.</span>
               <Button variant="destructive" size="sm" onClick={() => {
                 const problem = change(sellPokemon([uid]));
                 if (problem) { setMessage(problem); setConfirmSell(false); return; }
@@ -218,7 +218,7 @@ export default function PokemonPanel({ uid, state, change, onClose, onOpenPokede
           ) : (
             <Button variant="outline" className="justify-self-start" disabled={pokemon.favorite}
               title={pokemon.favorite ? 'Tire o favorito antes de vender' : undefined}
-              onClick={() => { setMessage(''); setConfirmSell(true); }}><Coins /> Vender · {formatMoney(pokemonValue(pokemon))}</Button>
+              onClick={() => { setMessage(''); setConfirmSell(true); }}><Coins /> Vender · {formatMoney(pokemonValue(pokemon, salesMultiplier(state.progress)))}</Button>
           )}
 
           {message && <p role="alert" className="text-sm text-destructive">{message}</p>}

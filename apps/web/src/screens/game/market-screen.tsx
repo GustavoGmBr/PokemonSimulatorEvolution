@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, Coins, Ghost, Lock, Pin, PinOff, RefreshCw, Search, ShoppingBag, Sparkles } from 'lucide-react';
+import { Bell, Coins, Crown, Ghost, Pin, PinOff, RefreshCw, Search, ShoppingBag, Sparkles } from 'lucide-react';
 import { getPokemon, normalizeDexSearch, typeLabels } from '@pokesim-evolution/data/pokedex';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { ChangeGame, GameState } from '@/lib/game-state';
 import { gradeOf, ivStars } from '@/lib/ivs';
 import {
-  buyEntry, isRegionUnlocked, repriceEntries, marketRefreshMs, marketRefreshPrice, marketSize, msUntilRefresh, needsSync, openMarket,
-  pinEntry, pokemonValue, refreshMarket, sellPokemon, type MarketEntry,
+  buyEntry, discounted, marketRefreshMs, marketSlots, msUntilRefresh, needsSync, openMarket, orderPokemon, orderPrice, orderQualities, orderableSpecies,
+  pinEntry, pokemonValue, refreshMarket, refreshPriceOf, repriceEntries, salesMultiplier, sellPokemon, type MarketEntry, type OrderQuality,
 } from '@/lib/market';
 import type { OwnedPokemon } from '@/lib/pokemon-collection';
-import { unlockedRegions } from '@/lib/wild';
 import { GameSprite, TypeBadge } from './pokedex-media';
 import { PokemonSprite, pokemonName } from './pokemon-ui';
 import { formatMoney } from './trainer-card';
@@ -38,11 +37,11 @@ function StarRow({ count }: { count: number }) {
 
 type Props = { game: GameState; change: ChangeGame };
 
-/** Mercado Pokémon: compra de Pokémon prontos (estoque que renova a cada hora) e venda dos da coleção. */
+/** Mercado Pokémon: ofertas premium (renovam a cada hora), encomenda de espécies e venda dos Pokémon da coleção. */
 export default function MarketScreen({ game, change }: Props) {
   const { money, market } = game.progress;
-  const [tab, setTab] = useState<'buy' | 'sell'>('buy');
-  const [message, setMessage] = useState('O estoque renova a cada hora. Fixe o que quiser guardar.');
+  const [tab, setTab] = useState<'buy' | 'order' | 'sell'>('buy');
+  const [message, setMessage] = useState('As ofertas premium renovam a cada hora. Fixe o que quiser guardar ou encomende a espécie que procura.');
   const [now, setNow] = useState(() => Date.now());
 
   // Relógio do estoque; ao virar a hora (ou na primeira visita) o estoque é sorteado.
@@ -50,11 +49,10 @@ export default function MarketScreen({ game, change }: Props) {
     const timer = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(timer);
   }, []);
-  const stale = needsSync(market, now);
+  const stale = needsSync(market, now, game.progress);
   useEffect(() => { if (stale) change(openMarket(Date.now())); }, [stale]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const unlocked = useMemo(() => unlockedRegions(game.progress), [game.progress]);
-  const entries = useMemo(() => repriceEntries(market?.entries ?? [], unlocked), [market, unlocked]);
+  const entries = useMemo(() => repriceEntries(market?.entries ?? []), [market]);
   const available = entries.filter((entry) => entry.available).length;
   const owned = useMemo(() => [
     ...game.collection.team.map((pokemon) => ({ pokemon, inTeam: true })),
@@ -65,24 +63,27 @@ export default function MarketScreen({ game, change }: Props) {
     <div className="market">
       <div className="shop-tabs" role="tablist" aria-label="Mercado">
         <button type="button" role="tab" aria-selected={tab === 'buy'} onClick={() => setTab('buy')}>
-          <ShoppingBag aria-hidden="true" /> Comprar <span className="shop-badge">{available}</span>
+          <ShoppingBag aria-hidden="true" /> Ofertas <span className="shop-badge">{available}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={tab === 'order'} onClick={() => setTab('order')}>
+          <Crown aria-hidden="true" /> Encomendas
         </button>
         <button type="button" role="tab" aria-selected={tab === 'sell'} onClick={() => setTab('sell')}>
           <Coins aria-hidden="true" /> Vender <span className="shop-badge">{owned.filter(({ pokemon }) => !pokemon.favorite).length}</span>
         </button>
       </div>
 
-      {tab === 'buy'
-        ? <BuyTab entries={entries} unlocked={unlocked} money={money} now={now} loading={stale && entries.length === 0} change={change} setMessage={setMessage} />
-        : <SellTab owned={owned} change={change} setMessage={setMessage} />}
+      {tab === 'buy' && <BuyTab game={game} entries={entries} money={money} now={now} loading={stale && entries.length === 0} change={change} setMessage={setMessage} />}
+      {tab === 'order' && <OrderTab game={game} change={change} setMessage={setMessage} />}
+      {tab === 'sell' && <SellTab owned={owned} bonus={salesMultiplier(game.progress)} change={change} setMessage={setMessage} />}
 
       <p role="status" className="game-panel market-message">{message}</p>
     </div>
   );
 }
 
-function BuyTab({ entries, unlocked, money, now, loading, change, setMessage }: {
-  entries: MarketEntry[]; unlocked: readonly number[]; money: number; now: number; loading: boolean; change: ChangeGame; setMessage: (text: string) => void;
+function BuyTab({ game, entries, money, now, loading, change, setMessage }: {
+  game: GameState; entries: MarketEntry[]; money: number; now: number; loading: boolean; change: ChangeGame; setMessage: (text: string) => void;
 }) {
   const [stars, setStars] = useState(0);
   const [shinyOnly, setShinyOnly] = useState(false);
@@ -90,6 +91,7 @@ function BuyTab({ entries, unlocked, money, now, loading, change, setMessage }: 
   const [type, setType] = useState('');
   const [generation, setGeneration] = useState(0);
   const left = msUntilRefresh(now);
+  const refreshPrice = refreshPriceOf(game.progress);
   const filtered = stars > 0 || shinyOnly || shadowOnly || type !== '' || generation > 0;
 
   const highlights = entries.filter((entry) => entry.available && (entry.shiny || entry.shadow || ivStars(entry.ivs) >= maxStars));
@@ -112,9 +114,9 @@ function BuyTab({ entries, unlocked, money, now, loading, change, setMessage }: 
             <span style={{ width: `${Math.round(Math.min(1, Math.max(0, left / marketRefreshMs)) * 100)}%` }} />
           </div>
         </div>
-        <Button variant="outline" disabled={money < marketRefreshPrice}
+        <Button variant="outline" disabled={money < refreshPrice}
           onClick={() => act(refreshMarket(Date.now()), 'Estoque renovado!')}>
-          <RefreshCw /> Renovar agora ({formatMoney(marketRefreshPrice)})
+          <RefreshCw /> Renovar agora ({formatMoney(refreshPrice)})
         </Button>
       </div>
 
@@ -159,27 +161,27 @@ function BuyTab({ entries, unlocked, money, now, loading, change, setMessage }: 
           const info = getPokemon(entry.species);
           const name = info?.displayName ?? `Espécie ${entry.species}`;
           const count = ivStars(entry.ivs);
-          const locked = !isRegionUnlocked(entry.species, unlocked);
-          const missing = entry.price - money;
+          const price = discounted(game.progress, entry.price);
+          const missing = price - money;
           return (
             <li key={entry.id} className="market-card" data-grade={gradeOf(entry) ?? undefined} data-sold={!entry.available} data-pinned={entry.favorite}>
               <div className="market-art">
                 {info ? <GameSprite sprite={info.sprite} shiny={entry.shiny} shadow={entry.shadow} label={name} className="market-sprite" /> : <span className="market-sprite" />}
                 {entry.shadow && <span className="market-tag market-tag-shadow"><Ghost aria-hidden="true" /> Shadow</span>}
                 {entry.shiny && <span className="market-tag market-tag-shiny"><Sparkles aria-hidden="true" /> Brilhante</span>}
-                {locked && <span className="market-tag market-tag-lock" title="Região bloqueada: preço dobrado"><Lock aria-hidden="true" /> ×2</span>}
+                {entry.rare && <span className="market-tag market-tag-lock" title="Pokémon raro"><Crown aria-hidden="true" /> Raro</span>}
                 {!entry.available && <span className="market-sold">Vendido</span>}
               </div>
               <div className="market-body">
                 <h3 className="truncate font-bold">{name}</h3>
                 <div className="market-types">{info?.types.map((entryType) => <TypeBadge key={entryType} type={entryType} />)}</div>
                 <div className="market-line"><StarRow count={count} /><span className="text-xs text-muted-foreground">Nv 1 · Ger. {info?.generation ?? '—'}</span></div>
-                <strong className="market-price">{formatMoney(entry.price)}</strong>
+                <strong className="market-price">{formatMoney(price)}</strong>
                 {entry.available && missing > 0 && <span className="text-xs text-destructive">faltam {formatMoney(missing)}</span>}
               </div>
               <div className="market-actions">
-                <Button size="sm" disabled={!entry.available || money < entry.price}
-                  onClick={() => act(buyEntry(entry.id, Date.now()), `Você comprou ${name} por ${formatMoney(entry.price)}!`)}>
+                <Button size="sm" disabled={!entry.available || money < price}
+                  onClick={() => act(buyEntry(entry.id, Date.now()), `Você comprou ${name} por ${formatMoney(price)}!`)}>
                   {entry.available ? 'Comprar' : 'Vendido'}
                 </Button>
                 <Button variant="outline" size="icon-sm" disabled={!entry.available} aria-pressed={entry.favorite}
@@ -194,15 +196,72 @@ function BuyTab({ entries, unlocked, money, now, loading, change, setMessage }: 
         })}
       </ul>
       <p className="text-xs text-muted-foreground">
-        Todos chegam no nível 1, com 2★ ou mais de IVs. Preço base {formatMoney(10_000)}; brilhante ×5, 3★ ×1,5 e 4★ ×2. O cadeado (×2) marca uma região ainda bloqueada.
-        São {marketSize} Pokémon por hora; lendários e míticos entram depois da Elite dos 4.
+        Ofertas premium chegam no nível 1 com a qualidade garantida: perfeitos (4★), brilhantes, Shadow e, com a pesquisa Colecionador, raros.
+        São {marketSlots(game.progress).length} ofertas por hora. Pesquisas do Mercado dão desconto, mais ofertas e renovação mais barata.
       </p>
     </section>
   );
 }
 
-function SellTab({ owned, change, setMessage }: {
-  owned: { pokemon: OwnedPokemon; inTeam: boolean }[]; change: ChangeGame; setMessage: (text: string) => void;
+const maxOrderRows = 48;
+
+function OrderTab({ game, change, setMessage }: { game: GameState; change: ChangeGame; setMessage: (text: string) => void }) {
+  const [quality, setQuality] = useState<OrderQuality>('comum');
+  const [text, setText] = useState('');
+  const [generation, setGeneration] = useState(0);
+  const { money } = game.progress;
+  const species = useMemo(() => orderableSpecies(game.progress), [game.progress]);
+  const rows = useMemo(() => {
+    const needle = normalizeDexSearch(text);
+    return species.map((id) => getPokemon(id)).filter((info): info is NonNullable<typeof info> => Boolean(info))
+      .filter((info) => (!generation || info.generation === generation) && (!needle || normalizeDexSearch(info.displayName).includes(needle)));
+  }, [species, text, generation]);
+
+  return (
+    <section className="game-panel market-panel" aria-label="Encomendar Pokémon">
+      <p className="text-sm text-muted-foreground">Escolha a espécie e a qualidade: ela chega no nível 1, numa Poké Bola. O preço cresce com a evolução; raros custam mais.</p>
+      <div className="market-filters" aria-label="Filtros de encomenda">
+        <label className="shop-search">
+          <Search aria-hidden="true" />
+          <Input type="search" aria-label="Buscar espécie" placeholder="Buscar espécie…" value={text} onChange={(event) => setText(event.target.value)} />
+        </label>
+        <select className="pc-select" aria-label="Geração" value={generation} onChange={(event) => setGeneration(Number(event.target.value))}>
+          <option value={0}>Todas as gerações</option>
+          {generations.map((id) => <option key={id} value={id}>Geração {id}</option>)}
+        </select>
+        <div className="shop-pills" role="group" aria-label="Qualidade">
+          {orderQualities.map((entry) => (
+            <button key={entry.id} type="button" aria-pressed={quality === entry.id} title={entry.text} onClick={() => setQuality(entry.id)}>{entry.name}</button>
+          ))}
+        </div>
+      </div>
+      {rows.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma espécie encontrada.</p>}
+      <ul className="market-grid">
+        {rows.slice(0, maxOrderRows).map((info) => {
+          const price = orderPrice(game.progress, info.id, quality);
+          return (
+            <li key={info.id} className="market-card">
+              <div className="market-art"><GameSprite sprite={info.sprite} label={info.displayName} className="market-sprite" /></div>
+              <div className="market-body">
+                <h3 className="truncate font-bold">{info.displayName}</h3>
+                <div className="market-types">{info.types.map((entryType) => <TypeBadge key={entryType} type={entryType} />)}</div>
+                <strong className="market-price">{formatMoney(price)}</strong>
+              </div>
+              <div className="market-actions">
+                <Button size="sm" disabled={money < price}
+                  onClick={() => { const problem = change(orderPokemon(info.id, quality)); setMessage(problem ?? `Você encomendou ${info.displayName} por ${formatMoney(price)}!`); }}>Encomendar</Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {rows.length > maxOrderRows && <p className="text-xs text-muted-foreground">Mostrando {maxOrderRows} de {rows.length}: busque pelo nome para achar outras.</p>}
+    </section>
+  );
+}
+
+function SellTab({ owned, bonus, change, setMessage }: {
+  owned: { pokemon: OwnedPokemon; inTeam: boolean }[]; bonus: number; change: ChangeGame; setMessage: (text: string) => void;
 }) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [text, setText] = useState('');
@@ -213,19 +272,19 @@ function SellTab({ owned, change, setMessage }: {
   const list = useMemo(() => {
     const needle = normalizeDexSearch(text);
     const by: Record<SellSort, (a: OwnedPokemon, b: OwnedPokemon) => number> = {
-      value: (a, b) => pokemonValue(b) - pokemonValue(a),
-      level: (a, b) => b.level - a.level || pokemonValue(b) - pokemonValue(a),
-      stars: (a, b) => ivStars(b.ivs) - ivStars(a.ivs) || pokemonValue(b) - pokemonValue(a),
+      value: (a, b) => pokemonValue(b, bonus) - pokemonValue(a, bonus),
+      level: (a, b) => b.level - a.level || pokemonValue(b, bonus) - pokemonValue(a, bonus),
+      stars: (a, b) => ivStars(b.ivs) - ivStars(a.ivs) || pokemonValue(b, bonus) - pokemonValue(a, bonus),
       name: (a, b) => pokemonName(a).localeCompare(pokemonName(b), 'pt-BR'),
     };
     return owned
       .filter(({ pokemon }) => ivStars(pokemon.ivs) >= minStars
         && (!needle || normalizeDexSearch(`${pokemonName(pokemon)} ${getPokemon(pokemon.species)?.displayName ?? ''}`).includes(needle)))
       .sort((a, b) => by[sort](a.pokemon, b.pokemon));
-  }, [owned, text, sort, minStars]);
+  }, [owned, text, sort, minStars, bonus]);
 
   const chosen = owned.filter(({ pokemon }) => picked.has(pokemon.uid) && !pokemon.favorite);
-  const total = chosen.reduce((sum, { pokemon }) => sum + pokemonValue(pokemon), 0);
+  const total = chosen.reduce((sum, { pokemon }) => sum + pokemonValue(pokemon, bonus), 0);
   const markable = list.filter(({ pokemon }) => !pokemon.favorite && !pokemon.shiny && ivStars(pokemon.ivs) < 3);
 
   function toggle(uid: string) {
@@ -282,7 +341,7 @@ function SellTab({ owned, change, setMessage }: {
                 <span className="market-sell-name">{pokemon.favorite ? '♥ ' : ''}{pokemon.shiny ? '✦ ' : ''}{pokemonName(pokemon)}</span>
                 <span className="market-line"><StarRow count={ivStars(pokemon.ivs)} /><span className="text-xs text-muted-foreground">Nv {pokemon.level}</span></span>
                 {inTeam && <span className="market-sell-tag">equipe</span>}
-                <strong className="market-price">{formatMoney(pokemonValue(pokemon))}</strong>
+                <strong className="market-price">{formatMoney(pokemonValue(pokemon, bonus))}</strong>
                 {on && <span className="market-check" aria-hidden="true">✔</span>}
               </button>
             </li>
@@ -303,7 +362,7 @@ function SellTab({ owned, change, setMessage }: {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Valor = (metade do preço da bola + 10 por nível) × brilhante (×10) × lendário (×3) × IVs (3★ ×1,5; 4★ ×2). Master Bola: 20 por nível.
+        Valor = (metade do preço da bola + 10 por nível) × brilhante (×10) × lendário (×3) × IVs (3★ ×1,5; 4★ ×2) × Valorização. Master Bola: 20 por nível.
         Favoritos (♥) não são vendidos e a equipe precisa manter ao menos um Pokémon.
       </p>
     </section>

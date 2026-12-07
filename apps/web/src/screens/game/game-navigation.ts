@@ -27,7 +27,7 @@ const defaultAreas = [
   { id: 'equipe', label: 'Equipe', key: 'E', icon: Crosshair, description: 'Veja os Pokémon que viajam com você.' },
   { id: 'pc', label: 'PC', key: 'S', icon: Monitor, description: 'Organize os Pokémon da sua coleção em caixas.' },
   { id: 'loja', label: 'Loja', key: 'L', icon: ShoppingBag, description: 'Compre Poké Bolas, poções, pedras, essências e amuletos.' },
-  { id: 'mercado', label: 'Mercado', key: 'R', icon: Store, description: 'Compre Pokémon prontos e venda os da sua coleção.' },
+  { id: 'mercado', label: 'Mercado', key: 'R', icon: Store, description: 'Ofertas premium, encomendas de espécies e venda dos seus Pokémon.' },
   { id: 'torre', label: 'Torre de Batalha', key: 'J', icon: Castle, description: 'Encare lutas niveladas em sequência e ganhe Pontos de Batalha.' },
   { id: 'expedicoes', label: 'Expedições', key: 'Z', icon: Map, description: 'Envie Pokémon do PC em busca de dinheiro, itens e novos Pokémon.' },
   { id: 'pesquisas', label: 'Pesquisas', key: '6', icon: FlaskConical, description: 'Compre bônus permanentes e destrave níveis extras com desafios.' },

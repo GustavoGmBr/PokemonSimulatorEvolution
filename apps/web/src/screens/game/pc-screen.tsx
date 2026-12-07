@@ -12,7 +12,7 @@ import {
   type Collection, type OwnedPokemon, type Place, type Result,
 } from '@/lib/pokemon-collection';
 import { spriteSheetUrl, TypeBadge } from './pokedex-media';
-import { pokemonValue, sellPokemon } from '@/lib/market';
+import { pokemonValue, salesMultiplier, sellPokemon } from '@/lib/market';
 import { PokemonDialog } from './pokemon-dialog';
 import { formatMoney } from './trainer-card';
 import { PokemonMarks, PokemonSprite, describePokemon, pokemonName, speciesName } from './pokemon-ui';
@@ -302,7 +302,7 @@ export default function PcScreen({ state, change, onOpenPokedex }: Props) {
   const pickedList = [...picked];
   const sellable = collection.boxes.flatMap((entry) => entry.slots)
     .filter((pokemon): pokemon is OwnedPokemon => pokemon !== null && picked.has(pokemon.uid) && !pokemon.favorite);
-  const sellTotal = sellable.reduce((sum, pokemon) => sum + pokemonValue(pokemon), 0);
+  const sellTotal = sellable.reduce((sum, pokemon) => sum + pokemonValue(pokemon, salesMultiplier(state.progress)), 0);
   const selectedEntry = selected ? getPokemon(selected.pokemon.species) : undefined;
   const moveSource = movingUid ? locate(collection, movingUid) : null;
   const movingPokemon = moveSource ? getAt(collection, moveSource) : null;

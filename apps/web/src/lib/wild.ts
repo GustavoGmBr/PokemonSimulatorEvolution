@@ -5,13 +5,13 @@ import challenges from '@pokesim-evolution/data/challenges';
 import { createUid } from './pokemon-collection';
 import { hordeMaxSize, hordeMinSize, hordeSize, type HordeOdds } from './horde';
 import { bonusGenerations, completedDexRegions, rollsShadow, rollsShiny, shadowChance, shadowExtraRolls, shadowProbability, shinyExtraRolls, shinyProbability } from './charm-rules';
-import { raiseIvs, researchLevel, researchShadowMultiplier, researchShinyMultiplier, type Research } from './research';
+import { broodPerLevel, raiseIvs, researchLevel, swarmPerLevel, researchShadowMultiplier, researchShinyMultiplier, type Research } from './research';
 import { perfectChance, perfectIvs, readIvs, rollIvs, starThresholds, type Ivs } from './ivs';
 
 /** Quantos Pokémon aparecem ao todo em cada mapa, e quantos podem estar soltos ao mesmo tempo. */
-const initialSpawns = 8;
-const maximumCapacity = 15;
-const maximumSpawns = maximumCapacity * 2;
+const initialSpawns = 24;
+const maximumCapacity = 40;
+const maximumSpawns = 120;
 
 type CompletionProgress = { cycle: number; challenges: { defeated: readonly string[] } };
 
@@ -54,8 +54,10 @@ export function legacyPopulationOf(progress: CompletionProgress) {
 export function wildPopulation(progress: CapProgress) {
   const ruler = rulerPopulation(rulerStepOf(progress));
   const floor = progress.ruler?.crowd;
-  const max = Math.max(ruler.max, floor?.max ?? 0);
-  return { min: Math.max(ruler.min, floor?.min ?? 0), max, total: Math.max(ruler.total, floor?.total ?? 0), capacity: max };
+  const swarm = researchLevel(progress, 'swarm') * swarmPerLevel;
+  const brood = researchLevel(progress, 'brood') * broodPerLevel;
+  const max = Math.max(ruler.max, floor?.max ?? 0) + swarm;
+  return { min: Math.max(ruler.min, floor?.min ?? 0) + swarm, max, total: Math.max(ruler.total, floor?.total ?? 0) + brood, capacity: max };
 }
 
 /** `capacity` é o máximo de soltos ao mesmo tempo; o mapa sorteia um valor entre `min` e `max`. */
@@ -210,7 +212,7 @@ export function legacyLevelCapOf(progress: { badges: number; cycle?: number; cha
   return Math.min(MAX_WILD_LEVEL, Math.max(base, ...reached));
 }
 
-type CapProgress = { badges: number; cycle?: number; challenges?: { defeated: readonly string[] }; ruler?: { floor: number; crowd?: { min: number; max: number; total: number } } };
+type CapProgress = { badges: number; cycle?: number; challenges?: { defeated: readonly string[] }; ruler?: { floor: number; crowd?: { min: number; max: number; total: number } }; research?: Research };
 
 /** Insígnias conquistadas em uma região (nas que têm dois circuitos, vale o mais avançado). Em Kanto, as do cartão. */
 export function regionBadges(progress: CapProgress, region: number) {
@@ -249,11 +251,14 @@ export function rulerCap(step: number) {
   return Math.round(y0 + ((y1 - y0) * (at - x0)) / (x1 - x0));
 }
 
-/** Pokémon no mapa em cada passo: `min`–`max` soltos ao mesmo tempo (sorteado a cada mapa) e `total`; no fim, 15 soltos e 30 no total. */
+/**
+ * Pokémon no mapa em cada passo da régua: `min`–`max` soltos ao mesmo tempo (sorteado a cada mapa) e `total` (quantos nascem ao todo).
+ * Vai de 6 soltos e 16 no total até 12 e 36; o resto (até 30 e 90) vem das pesquisas Enxame e Reforço de população.
+ */
 export function rulerPopulation(step: number) {
   const at = Math.min(rulerSteps, Math.max(0, step));
-  const max = at >= rulerSteps ? 15 : 4 + Math.round((11 * at) / rulerSteps);
-  return { min: at >= rulerSteps ? 15 : max - 1, max, total: 8 + Math.round((22 * at) / rulerSteps) };
+  const max = 6 + Math.round((6 * at) / rulerSteps);
+  return { min: max - 2, max, total: 16 + Math.round((20 * at) / rulerSteps) };
 }
 
 /**
@@ -496,7 +501,7 @@ export function readWild(value: unknown): WildBoard | null {
   if (!isRecord(value) || !Array.isArray(value.encounters)) return null;
   const { id, region, map, pending } = value;
   const total = typeof value.total === 'number' && Number.isSafeInteger(value.total) &&
-    value.total >= initialSpawns && value.total <= maximumSpawns ? value.total : initialSpawns;
+    value.total >= 1 && value.total <= maximumSpawns ? value.total : initialSpawns;
   if (typeof id !== 'string' || !id || typeof region !== 'number' || !Number.isSafeInteger(region) || region < 0 || region > 9 ||
       typeof map !== 'string' || !wildMapIds.includes(map) ||
       typeof pending !== 'number' || !Number.isSafeInteger(pending) || pending < 0 || pending > total) return null;

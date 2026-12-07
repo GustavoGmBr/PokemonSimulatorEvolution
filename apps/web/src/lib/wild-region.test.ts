@@ -48,21 +48,24 @@ test('o teto de nível sobe de 10 a 100 com a régua e nunca desce', () => {
   assert.equal(legacyLevelCapOf({ badges: 8, challenges: { defeated: kantoAll } }), 100);
 });
 
-test('a população do mapa cresce com a régua, de 3–4 e 8 a 15 e 30', () => {
-  assert.deepEqual(rulerPopulation(0), { min: 3, max: 4, total: 8 });
-  assert.deepEqual(rulerPopulation(36), { min: 15, max: 15, total: 30 });
+test('a população do mapa cresce com a régua, de 4–6 e 16 a 10–12 e 36, e as pesquisas somam até 30 e 90', () => {
+  assert.deepEqual(rulerPopulation(0), { min: 4, max: 6, total: 16 });
+  assert.deepEqual(rulerPopulation(36), { min: 10, max: 12, total: 36 });
   for (let step = 1; step <= 36; step += 1) {
     const before = rulerPopulation(step - 1); const now = rulerPopulation(step);
     assert.ok(now.max >= before.max && now.total >= before.total && now.min <= now.max);
   }
   const none = { ...progressWith([], false), badges: 0, ruler: { floor: 0 } };
-  assert.deepEqual([wildPopulation(none).min, wildPopulation(none).total], [3, 8]);
-  assert.equal(wildPopulation({ ...none, cycle: 1 }).total, 30);
-  // Save antigo com Kanto zerado mantinha 20 no mapa: o piso guarda isso.
-  const old = { ...none, ruler: { floor: 100, crowd: legacyPopulationOf({ cycle: 0, challenges: { defeated: kantoAll } }) } };
-  assert.deepEqual([old.ruler.crowd.max, old.ruler.crowd.total], [10, 20]);
-  assert.equal(wildPopulation(old).total, 20);
-  assert.equal(wildPopulation({ ...old, badges: 0 }).max, 10);
+  assert.deepEqual([wildPopulation(none).min, wildPopulation(none).total], [4, 16]);
+  assert.equal(wildPopulation({ ...none, cycle: 1 }).total, 36);
+  // Enxame e Reforço no nível máximo (9) levam ao teto de 30 soltos e 90 no total.
+  const maxed = { ...none, cycle: 1, research: { swarm: 9, brood: 9 } as never };
+  assert.deepEqual([wildPopulation(maxed).max, wildPopulation(maxed).total], [30, 90]);
+  // O piso de população de um save antigo (Kanto zerado: 10 soltos e 20 no total) vira o piso gravado (ruler.crowd); sem ele, vale só a régua nova, que é menor.
+  const legacy = legacyPopulationOf({ cycle: 0, challenges: { defeated: kantoAll } });
+  assert.deepEqual([legacy.max, legacy.total], [10, 20]);
+  assert.equal(wildPopulation({ ...none, badges: 8, challenges: { ...none.challenges, defeated: kantoAll } }).total, rulerPopulation(4).total);
+  assert.equal(wildPopulation({ ...none, ruler: { floor: 0, crowd: { min: 40, max: 40, total: 200 } } }).total, 200);
 });
 
 test('um save de antes da régua ganha o piso ao ser lido, e o piso gravado não muda depois', () => {

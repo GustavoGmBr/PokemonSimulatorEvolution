@@ -11,6 +11,8 @@ export const researchTypes = [
   { id: 'captura', name: 'Captura' },
   { id: 'coleta', name: 'Coleta' },
   { id: 'expedicao', name: 'Expedição' },
+  { id: 'mapa', name: 'Mapa' },
+  { id: 'mercado', name: 'Mercado' },
 ] as const;
 export type ResearchType = (typeof researchTypes)[number]['id'];
 
@@ -67,6 +69,14 @@ export const doublePerLevel = 0.1;
 export const masteryPerLevel = 0.07;
 export const treasurePerLevel = 0.02;
 export const speedPerLevel = 0.05;
+/** Mapa: Pokémon soltos ao mesmo tempo (Enxame) e total que nasce no mapa (Reforço de população) por nível. */
+export const swarmPerLevel = 2;
+export const broodPerLevel = 6;
+/** Mercado: desconto nas compras, bônus na venda, oferta a mais no estoque, desconto na renovação e ofertas raras. */
+export const haggleDiscountPerLevel = 0.03;
+export const salesBonusPerLevel = 0.05;
+export const refreshDiscountPerLevel = 500;
+export const rareOffersAt = (level: number) => Math.floor((level + 1) / 2);
 
 export const researches = [
   { id: 'xp', type: 'batalha', name: 'Estudo de combate', description: 'Mais XP nas batalhas (soma com o Ovo da Sorte).',
@@ -100,6 +110,27 @@ export const researches = [
   { id: 'speed', type: 'expedicao', name: 'Rotas rápidas', description: 'As expedições voltam mais cedo, com o mesmo saque.',
     bonus: (n) => `-${percent(n * speedPerLevel)} no tempo`, costs: [40000, 80000, 130000, 220000, 350000],
     extra: [[480000, ['badges', 8]], [650000, ['champion', 1]], [900000, ['dex', 150]]] },
+  { id: 'swarm', type: 'mapa', name: 'Enxame', description: 'Mais Pokémon soltos ao mesmo tempo em cada zona (soma com o progresso nos ginásios).',
+    bonus: (n) => `+${n * swarmPerLevel} soltos ao mesmo tempo`, costs: [10000, 20000, 40000, 70000, 110000],
+    extra: [[160000, ['defeat', 200]], [230000, ['badges', 8]], [320000, ['champion', 1]], [450000, ['defeat', 1500]]] },
+  { id: 'brood', type: 'mapa', name: 'Reforço de população', description: 'Mais Pokémon nascem em cada mapa antes de ele ser concluído (soma com o progresso nos ginásios).',
+    bonus: (n) => `+${n * broodPerLevel} Pokémon por mapa`, costs: [8000, 16000, 32000, 55000, 90000],
+    extra: [[130000, ['defeat', 150]], [190000, ['captures', 200]], [270000, ['champion', 1]], [400000, ['defeat', 1200]]] },
+  { id: 'haggle', type: 'mercado', name: 'Negociação', description: 'Desconto em todas as compras e encomendas do Mercado.',
+    bonus: (n) => `-${percent(n * haggleDiscountPerLevel)} no preço`, costs: [6000, 14000, 28000, 50000, 80000],
+    extra: [[120000, ['captures', 100]], [180000, ['champion', 1]], [260000, ['dex', 300]]] },
+  { id: 'sales', type: 'mercado', name: 'Valorização', description: 'Pokémon vendidos rendem mais ₽.',
+    bonus: (n) => `+${percent(n * salesBonusPerLevel)} no valor de venda`, costs: [6000, 14000, 28000, 50000, 80000],
+    extra: [[120000, ['captures', 150]], [180000, ['champion', 1]], [260000, ['trainers', 100]]] },
+  { id: 'stock', type: 'mercado', name: 'Estoque ampliado', description: 'Mais ofertas premium no estoque do Mercado a cada hora.',
+    bonus: (n) => `+${n} ofertas premium`, costs: [15000, 35000, 70000, 120000],
+    extra: [[200000, ['badges', 8]], [350000, ['champion', 1]]] },
+  { id: 'refresh', type: 'mercado', name: 'Renovação barata', description: 'Renovar o estoque do Mercado custa menos.',
+    bonus: (n) => `renovar custa ₽ ${Math.max(500, 3000 - n * refreshDiscountPerLevel).toLocaleString('pt-BR')}`, costs: [5000, 10000, 20000, 35000, 55000],
+    extra: [] },
+  { id: 'rarity', type: 'mercado', name: 'Colecionador', description: 'Passa a oferecer Pokémon raros (lendários, místicos, Ultra Beasts e paradoxos de regiões com ginásios vencidos).',
+    bonus: (n) => (n ? `${rareOffersAt(n)} oferta${rareOffersAt(n) > 1 ? 's' : ''} rara${rareOffersAt(n) > 1 ? 's' : ''} por hora` : 'sem ofertas raras'), costs: [30000, 60000, 110000, 180000, 280000],
+    extra: [[400000, ['champion', 1]], [600000, ['dex', 400]]] },
 ] as const satisfies readonly Definition[];
 
 export type ResearchId = (typeof researches)[number]['id'];

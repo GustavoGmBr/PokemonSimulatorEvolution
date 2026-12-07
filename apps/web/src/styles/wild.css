@@ -14,7 +14,8 @@
 /* Cada personagem é um ponto (os pés) posicionado pelo simulador; o corpo fica acima desse ponto. */
 .wild-entity { position: absolute; top: 0; left: 0; width: 0; height: 0; transition: opacity .4s; }
 .wild-body { position: absolute; left: 0; bottom: 0; transform: translate(-50%, 6%); }
-.wild-body-pokemon { width: calc(var(--tile) * 2.6); }
+/* O lado da caixa (--body, em tiles) e o vão sob os pés (--drop) vêm da medida do sprite: tamanho proporcional à espécie. */
+.wild-body-pokemon { width: calc(var(--tile) * var(--body, 2.6)); bottom: calc(var(--tile) * var(--body, 2.6) * var(--drop, 0) * -1); }
 .wild-body-trainer { width: calc(var(--tile) * 1.5); }
 .wild-sprite {
   display: block;
