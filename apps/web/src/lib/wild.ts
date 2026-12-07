@@ -47,9 +47,10 @@ const populationStages = [
 ] as const;
 const mixedPopulation = { min: 15, max: 15, total: 30 };
 
-export function wildPopulation(progress: CompletionProgress, region: number) {
-  if (region === mixedRegion) return { ...mixedPopulation, capacity: mixedPopulation.max };
-  const stage = populationStages[regionStage(progress, region)];
+/** O mapa é um só, com todas as gerações: vale a etapa mais avançada em qualquer região (e, com todas completas, o mapa cheio). */
+export function wildPopulation(progress: CompletionProgress) {
+  if (mixedUnlocked(progress)) return { ...mixedPopulation, capacity: mixedPopulation.max };
+  const stage = populationStages[Math.max(...challenges.regions.map((_, index) => regionStage(progress, index + 1)))]!;
   return { ...stage, capacity: stage.max };
 }
 
@@ -161,11 +162,13 @@ const noIvs: Ivs = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
 export type WildBoard = {
   id: string; region: number; map: WildMapId; minLevel: number; maxLevel: number; chosenMap: WildMapId | null;
   total: number; pending: number; encounters: WildEncounter[];
+  /** Espécies que moram neste mapa (só elas nascem). Mapas antigos não têm: valem todas as possíveis da região. */
+  residents?: number[];
   /** Quantos podem estar soltos ao mesmo tempo neste mapa (sorteado entre o mínimo e o máximo da região). */
   capacity?: number;
 };
 /** O que o jogador escolhe na tela de configuração antes de procurar um mapa. */
-export type WildSettings = { region: number; minLevel: number; maxLevel: number; map: WildMapId | null };
+export type WildSettings = { minLevel: number; maxLevel: number; map: WildMapId | null };
 
 export const minWildLevel = 1;
 const gymLevelCaps = [16, 22, 28, 34, 40, 46, 52, 58] as const;
@@ -202,18 +205,47 @@ export function levelCapOf(progress: { badges: number; cycle?: number; challenge
   return Math.min(MAX_WILD_LEVEL, Math.max(base, ...reached));
 }
 
-/** Onde o jogador está na campanha: as insígnias liberam espécies e mapas; o teto de nível também sobe com a Elite e o campeão. */
+type CapProgress = Parameters<typeof levelCapOf>[0];
+
+/** Insígnias conquistadas em uma região (nas que têm dois circuitos, vale o mais avançado). Em Kanto, as do cartão. */
+export function regionBadges(progress: CapProgress, region: number) {
+  if ((progress.cycle ?? 0) > 0) return gymLevelCaps.length;
+  if (region === 1) return Math.min(gymLevelCaps.length, progress.badges);
+  const defeated = progress.challenges?.defeated ?? [];
+  const gyms = challenges.regions[region - 1]?.circuits.map((circuit) => circuit.gyms.filter((gym) => defeated.includes(gym.slug)).length) ?? [];
+  return Math.min(gymLevelCaps.length, Math.max(0, ...gyms));
+}
+
+/**
+ * Nível máximo dos selvagens de uma região. Cada região nova recomeça o limite (10) e sobe com as insígnias, a Elite dos 4 e o
+ * campeão dela. Kanto, o mapa misto e o Novo Jogo+ seguem o limite geral.
+ */
+export function regionLevelCap(progress: CapProgress, region: number) {
+  if ((progress.cycle ?? 0) > 0 || region === mixedRegion) return MAX_WILD_LEVEL;
+  if (region === 1) return levelCapOf(progress);
+  const defeated = progress.challenges?.defeated ?? [];
+  const base = levelCap(regionBadges(progress, region));
+  const caps = challenges.regions[region - 1]?.circuits.map((circuit) => defeated.includes(circuit.champion.slug) ? MAX_WILD_LEVEL
+    : Math.max(base, ...circuit.elite.filter((member) => defeated.includes(member.slug)).map((member) => member.level))) ?? [base];
+  return Math.min(MAX_WILD_LEVEL, Math.max(...caps));
+}
+
+/**
+ * Nível máximo dos selvagens: o maior que o jogador já liberou em qualquer região (cada uma recomeça em 10 e sobe com o avanço nela).
+ * Enquanto não há uma régua única de progresso, o mapa único usa o melhor dos casos.
+ */
+export const wildCap = (progress: CapProgress) => Math.max(...challenges.regions.map((_, index) => regionLevelCap(progress, index + 1)));
+
+/** Onde o jogador está na campanha: as insígnias liberam as evoluções; o teto de nível sobe com a Elite e os campeões. */
 export type Standing = {
   badges: number; cap: number;
-  /** o mapa misto está aberto (todas as regiões completas) */ mixed?: boolean;
-  /** regiões (0 = mista) em que o jogador já pode escolher o mapa */ mapChoice?: readonly number[];
-  /** regiões liberadas (o campeão da anterior foi vencido) */ unlocked: readonly number[];
+  /** já pode escolher o bioma (venceu algum campeão) */ mapChoice?: boolean;
+  /** espécies já capturadas: pesam menos ao sortear os moradores */ caught?: readonly number[];
 };
-export const standingOf = (progress: Parameters<typeof levelCapOf>[0]): Standing => ({
-  badges: wildBadges(progress), cap: levelCapOf(progress),
-  mixed: progress.challenges ? mixedUnlocked({ cycle: progress.cycle ?? 0, challenges: progress.challenges }) : false,
-  mapChoice: progress.challenges ? mapChoiceRegions({ cycle: progress.cycle ?? 0, challenges: progress.challenges }) : [],
-  unlocked: progress.challenges ? unlockedRegions({ cycle: progress.cycle ?? 0, challenges: progress.challenges }) : [1],
+export const standingOf = (progress: CapProgress & { caughtSpecies?: readonly number[] }): Standing => ({
+  badges: wildBadges(progress), cap: wildCap(progress),
+  mapChoice: progress.challenges ? mapChoiceRegions({ cycle: progress.cycle ?? 0, challenges: progress.challenges }).length > 0 : false,
+  caught: progress.caughtSpecies ?? [],
 });
 
 /** Deixa a faixa de níveis dentro do limite liberado, com o mínimo nunca acima do máximo. */
@@ -224,14 +256,14 @@ export function clampLevels(minLevel: number, maxLevel: number, cap: number): [n
 }
 
 /** Configuração inicial: do nível 2 ao máximo liberado, mapa sorteado. */
-export function defaultSettings(cap: number, region = 1): WildSettings {
+export function defaultSettings(cap: number): WildSettings {
   const [minLevel, maxLevel] = clampLevels(defaultMinLevel, cap, cap);
-  return { region, minLevel, maxLevel, map: null };
+  return { minLevel, maxLevel, map: null };
 }
 
 export function settingsOf(board: WildBoard, standing: Standing): WildSettings {
   const [minLevel, maxLevel] = clampLevels(board.minLevel, board.maxLevel, standing.cap);
-  return { region: board.region, minLevel, maxLevel, map: canChooseMap(standing, board.region) ? board.chosenMap : null };
+  return { minLevel, maxLevel, map: canChooseMap(standing) ? board.chosenMap : null };
 }
 
 /** Regiões em que o mapa pode ser escolhido: as que já tiveram o Campeão vencido (todas no Novo Jogo+) e, com todas completas, o mapa misto. */
@@ -240,8 +272,31 @@ export function mapChoiceRegions(progress: CompletionProgress): number[] {
   return mixedUnlocked(progress) ? [mixedRegion, ...regions] : regions;
 }
 
-/** Escolher o mapa (em vez de sorteá-lo) só é possível depois de vencer o Campeão da região. */
-export const canChooseMap = (standing: Standing, region: number) => standing.mapChoice?.includes(region) ?? false;
+/** Escolher o bioma (em vez de sorteá-lo) só é possível depois de vencer o primeiro Campeão. */
+export const canChooseMap = (standing: Standing) => standing.mapChoice === true;
+
+/** Todas as regiões: no mapa único nascem espécies de todas as gerações. */
+export const allRegions: readonly number[] = challenges.regions.map((_, index) => index + 1);
+
+/** Espécies que podem morar em um bioma agora (todas as gerações, sem lendários, com o estágio de evolução liberado pelas insígnias). */
+export const speciesPool = (map: WildMapId, badges: number) => eligibleSpecies(map, mixedRegion, badges, allRegions).map(({ id }) => id);
+
+/** Quantas espécies moram em cada mapa e quanto uma espécie nova pesa a mais no sorteio dos moradores. */
+export const residentsRange = { min: 15, max: 25 } as const;
+export const newSpeciesWeight = 3;
+
+/** Sorteia os moradores de um mapa: de 15 a 25 espécies da lista, e as que o jogador ainda não capturou pesam o triplo. */
+export function rollResidents(pool: readonly number[], caught: ReadonlySet<number>, random: Random): number[] {
+  const count = Math.min(pool.length, residentsRange.min + Math.floor(random() * (residentsRange.max - residentsRange.min + 1)));
+  const left = pool.map((id) => ({ id, weight: caught.has(id) ? 1 : newSpeciesWeight }));
+  const chosen: number[] = [];
+  while (chosen.length < count) {
+    let at = random() * left.reduce((sum, entry) => sum + entry.weight, 0);
+    const index = Math.max(0, left.findIndex((entry) => (at -= entry.weight) < 0));
+    chosen.push(left.splice(index, 1)[0]!.id);
+  }
+  return chosen.sort((a, b) => a - b);
+}
 
 /** Regiões liberadas: Kanto desde o começo e cada uma seguinte depois de vencer o campeão da anterior (no Novo Jogo+, todas). */
 export function unlockedRegions(progress: CompletionProgress): number[] {
@@ -280,9 +335,13 @@ function pick<T>(items: readonly T[], random: Random): T {
   return items[Math.floor(random() * items.length)]!;
 }
 
-function sorteio(board: WildBoard, { badges, cap, unlocked }: Standing, random: Random, teamLevel?: number, horde: HordeOdds | null = null, extra: ExtraRolls = noExtraRolls): WildEncounter | null {
+function sorteio(board: WildBoard, standing: Standing, random: Random, teamLevel?: number, horde: HordeOdds | null = null, extra: ExtraRolls = noExtraRolls): WildEncounter | null {
   const { map, region, encounters: alive } = board;
-  const pool = eligibleSpecies(map, region, badges, unlocked);
+  const { badges, cap } = standing;
+  // Mapas antigos (sem moradores) sorteiam entre as espécies possíveis da região em que foram abertos.
+  const pool = board.residents
+    ? board.residents.flatMap((id) => getWildSpecies(id) ?? [])
+    : eligibleSpecies(map, region, badges, allRegions);
   if (!pool.length) return null;
 
   // Prefere uma espécie que ainda não esteja solta no mapa.
@@ -308,15 +367,13 @@ export function availableMaps(region: number, badges: number, unlocked: readonly
 
 /** Procura um mapa novo conforme a configuração. Sem mapa escolhido, sorteia entre os possíveis; os Pokémon aparecem aos poucos. */
 export function searchMap(settings: WildSettings, standing: Standing, population: WildPopulation, random: Random = Math.random): WildBoard | string {
-  const { region } = settings;
-  const { badges, cap, mixed, unlocked } = standing;
-  if (region === mixedRegion ? !mixed : !unlocked.includes(region)) return region === mixedRegion ? 'Complete todas as regiões para abrir o mapa misto.' : 'Esta região ainda está bloqueada.';
-  const maps = availableMaps(region, badges, unlocked);
-  if (!maps.length) return 'Nenhum Pokémon aparece nesta região ainda.';
+  const { badges, cap } = standing;
+  const maps = availableMaps(mixedRegion, badges, allRegions);
+  if (!maps.length) return 'Nenhum Pokémon aparece nos mapas ainda.';
 
   let map: WildMapId;
   if (settings.map) {
-    if (!canChooseMap(standing, region)) return 'Escolher o mapa só será possível depois de vencer o Campeão da região.';
+    if (!canChooseMap(standing)) return 'Escolher o bioma só será possível depois de vencer o primeiro Campeão.';
     if (!maps.includes(settings.map)) return 'Nenhum Pokémon aparece neste mapa ainda.';
     map = settings.map;
   } else {
@@ -325,8 +382,9 @@ export function searchMap(settings: WildSettings, standing: Standing, population
 
   const [minLevel, maxLevel] = clampLevels(settings.minLevel, settings.maxLevel, cap);
   return {
-    id: createUid(), region, map, minLevel, maxLevel, chosenMap: settings.map,
+    id: createUid(), region: mixedRegion, map, minLevel, maxLevel, chosenMap: settings.map,
     total: population.total, pending: population.total, encounters: [],
+    residents: rollResidents(speciesPool(map, badges), new Set(standing.caught), random),
     capacity: population.min + Math.floor(random() * (population.max - population.min + 1)),
   };
 }
@@ -404,10 +462,13 @@ export function readWild(value: unknown): WildBoard | null {
   // Mapas salvos antes da configuração não guardam os níveis: valem do 2 ao máximo liberado (ajustado ao sortear).
   const whole = (entry: unknown, fallback: number) =>
     typeof entry === 'number' && Number.isSafeInteger(entry) && entry >= 1 && entry <= 100 ? entry : fallback;
+  const residents = Array.isArray(value.residents)
+    ? [...new Set(value.residents.filter((entry: unknown): entry is number => typeof entry === 'number' && getWildSpecies(entry) !== undefined))].slice(0, 40) : [];
   const chosenMap = typeof value.chosenMap === 'string' && wildMapIds.includes(value.chosenMap) ? value.chosenMap as WildMapId : null;
   return {
     id, region, map: map as WildMapId, minLevel: whole(value.minLevel, defaultMinLevel), maxLevel: whole(value.maxLevel, 100),
     chosenMap, total, pending, encounters,
+    ...(residents.length ? { residents } : {}),
     ...(typeof value.capacity === 'number' && Number.isSafeInteger(value.capacity) && value.capacity >= 1 && value.capacity <= maximumCapacity ? { capacity: value.capacity } : {}),
   };
 }

@@ -1,3 +1,13 @@
+## Pokémon Simulator Evolution 1.14.0
+
+- **Selvagens com um mapa só, de todas as gerações:** acabou a escolha de região. Em qualquer mapa nascem Pokémon de Kanto a Paldea, e os ginásios, a Elite dos 4 e os campeões continuam liberando o nível máximo, os Pokémon soltos e o total no mapa. As evoluções seguem liberadas pelas insígnias.
+
+- **Moradores do mapa:** cada mapa novo sorteia de 15 a 25 espécies que moram nele, e só elas nascem ali. As espécies que você ainda não capturou têm 3 vezes mais chance de ser sorteadas, o que facilita completar a Pokédex. Se o mapa não tem o que você procura, é só procurar outro.
+
+- **Tela de Selvagens refeita:** a procura mostra o seu progresso da Pokédex, as chances (brilhante, Shadow, hordas, IVs) e o que esperar do mapa. No mapa há um painel de **Moradores** (com as espécies novas em destaque), a **equipe com HP e status** sempre visível e uma barra de **itens de cura**: escolha o item e clique no Pokémon para usá-lo.
+
+- **Limite de nível:** o limite dos selvagens passa a ser o maior que você já liberou em qualquer região (cada região nova recomeça em 10 e sobe com os ginásios, a Elite e o campeão dela). Nada fica mais difícil do que era.
+
 ## Pokémon Simulator Evolution 1.13.1
 
 - **Menos itens sem pesquisa:** sem o Coletor de campo, a chance de um selvagem derrotado deixar suprimento caiu de 10% para 5%, e de deixar tesouro, de 15% para 8%. Os níveis 1 a 10 do Coletor não mudaram.

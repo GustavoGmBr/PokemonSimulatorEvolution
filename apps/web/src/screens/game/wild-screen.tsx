@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from 'react';
-import { ArrowUp, Compass, Crosshair, Footprints, Ghost, HeartPulse, Lock, Search, Settings2, Sparkles, Star, Swords, Users, X } from 'lucide-react';
-import { getWildMap, regionNames, wildMaps, type WildMapId } from '@pokesim-evolution/data/wild-maps';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { ArrowUp, Crosshair, Footprints, Ghost, HeartPulse, Search, Settings2, Sparkles, Star, Swords, Users, X } from 'lucide-react';
+import { getWildMap } from '@pokesim-evolution/data/wild-maps';
+import { wildSpecies } from '@pokesim-evolution/data/wild-species';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import type { ChangeGame, GameState } from '@/lib/game-state';
 import { gradeBadge, gradeNames, gradeOf, isSpecial, ivStars, specialMessage, starText, type Grade } from '@/lib/ivs';
 import type { JourneySave } from '@/lib/journey-saves';
@@ -13,9 +13,8 @@ import { formOf, localFormSprite } from '@/lib/training';
 import { getTrainerSprite } from '@/lib/trainer-sprites';
 import { canFight, faintedTeamMessage, fieldHealCost, healTeamInField } from '@/lib/pokemon-center';
 import {
-  availableMaps, canChooseMap, canSpawn, chanceOfStars, clampLevels, completedGenerations, defaultSettings, hordeCharm, hordeCharmPrice,
-  completedDexes, extraRollsOf, researchBoost, hordeOdds, shadowOdds, shadowRollsOf, shinyRollsOf, isCleared, minWildLevel, pendingSpawns, searchMap, settingsOf, standingOf, shadowChance, shinyChance, shinyOdds, spawnNext, wildBadges,
-  boardCapacity, mixedRegion, mixedUnlocked, wildPopulation, type HordeOdds, type Standing, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
+  canSpawn, clampLevels, completedDexes, completedGenerations, defaultSettings, extraRollsOf, hordeCharm, hordeOdds, isCleared, pendingSpawns, researchBoost, searchMap, settingsOf,
+  shadowOdds, shadowRollsOf, shinyOdds, shinyRollsOf, spawnNext, standingOf, wildPopulation, type WildBoard, type WildEncounter, type WildPopulation, type WildSettings,
 } from '@/lib/wild';
 import { exploreActionFor, getExploreKeys, useExploreKeys } from '@/lib/controls';
 import { gameActions, shortcutLabel } from './game-navigation';
@@ -24,6 +23,8 @@ import {
   newWalker, newWanderer, pushTrail, randomSpot, rows, startSpot, stepWanderer, type Obstacle, type Walker, type Wanderer,
 } from '@/lib/wild-world';
 import { spriteSheetUrl, TypeBadge } from './pokedex-media';
+import { mapImageUrl, WildSetup } from './wild-setup';
+import { ResidentsPanel, TeamDock } from './wild-hud';
 import { BallFx, type BallFxHandle } from './ball-fx';
 // A batalha carrega junto com os dados de golpes e espécies só quando a primeira luta começa.
 const BattleScreen = lazy(() => import('./battle-screen'));
@@ -36,7 +37,6 @@ import { playEffect } from '@/lib/sfx';
 
 type Props = { save: JourneySave; game: GameState; change: ChangeGame };
 
-const mapImageUrl = (map: string) => `${import.meta.env.BASE_URL}recursos/Mapas/${map}.png`;
 /** Quantos tiles cabem na largura da tela: o mapa é bem maior que isso, então a câmera acompanha o jogador. */
 const visibleColumns = 34;
 const visibleRows = 20;
@@ -365,194 +365,6 @@ function WildWorld(props: WorldProps) {
   );
 }
 
-const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-/** "1 em 4.096" a partir de uma probabilidade. */
-const oneIn = (probability: number) => `1 em ${Math.round(1 / probability).toLocaleString('pt-BR')}`;
-
-function LevelField({ label, value, min, max, onChange }: {
-  label: string; value: number; min: number; max: number; onChange: (value: number) => void;
-}) {
-  const step = (delta: number) => onChange(Math.min(max, Math.max(min, value + delta)));
-  return (
-    <div className="wild-field" role="group" aria-label={label}>
-      <span className="wild-field-label">{label}</span>
-      <div className="wild-stepper">
-        <Button type="button" variant="outline" size="sm" disabled={value <= min} onClick={() => step(-10)} aria-label={`${label}: menos 10`}>−10</Button>
-        <Button type="button" variant="outline" size="sm" disabled={value <= min} onClick={() => step(-1)} aria-label={`${label}: menos 1`}>−</Button>
-        <Input type="number" inputMode="numeric" min={min} max={max} value={value} aria-label={label} className="wild-level-input"
-          onChange={(event) => { if (event.target.value !== '') onChange(Number(event.target.value)); }} />
-        <Button type="button" variant="outline" size="sm" disabled={value >= max} onClick={() => step(1)} aria-label={`${label}: mais 1`}>+</Button>
-        <Button type="button" variant="outline" size="sm" disabled={value >= max} onClick={() => step(10)} aria-label={`${label}: mais 10`}>+10</Button>
-      </div>
-    </div>
-  );
-}
-
-/** A tela de configuração: região, faixa de nível e mapa, antes de procurar selvagens (como no jogo antigo). */
-function WildSetup({ badges, cap, standing, populationFor, mixedOpen, horde, shiny, shadow, teamLevel, settings, onChange, board, onSearch, onResume, message }: {
-  badges: number;
-  /** Nível máximo liberado (insígnias, Elite dos 4 e campeão) */
-  cap: number;
-  horde: HordeOdds | null;
-  /** Shiny Charm: se está na mochila e a chance melhorada da região escolhida (nula se a Pokédex dela não está completa) */
-  shiny: { charm: boolean; base: number; boosted: number | null };
-  /** Amuleto Shadow: o mesmo, para a chance de Shadow */
-  shadow: { charm: boolean; base: number; boosted: number | null };
-  /** Pokémon no mapa de cada região (a mista é a 0) */
-  populationFor: (region: number) => WildPopulation;
-  /** Onde o jogador está na campanha (decide se já pode escolher o mapa da região) */
-  standing: Standing;
-  /** O mapa misto (todas as gerações) abre depois de completar todas as regiões */
-  mixedOpen: boolean;
-  teamLevel: number | undefined;
-  settings: WildSettings;
-  onChange: (settings: WildSettings) => void;
-  board: WildBoard | null;
-  onSearch: () => void;
-  onResume: () => void;
-  message: string | null;
-}) {
-  const explore = useExploreKeys();
-  const { unlocked } = standing;
-  const maps = availableMaps(settings.region, badges, unlocked);
-  const population = populationFor(settings.region);
-  const boardPopulation = board ? populationFor(board.region) : population;
-  const mixed = settings.region === mixedRegion;
-  const mayChoose = canChooseMap(standing, settings.region);
-  const regionUnlocked = mixed ? mixedOpen && maps.length > 0 : unlocked.includes(settings.region);
-  const resumeMap = board ? getWildMap(board.map) : null;
-
-  function setLevels(minLevel: number, maxLevel: number, edited: 'min' | 'max') {
-    const [lo, hi] = edited === 'min'
-      ? clampLevels(minLevel, Math.max(minLevel, maxLevel), cap)
-      : clampLevels(Math.min(minLevel, maxLevel), maxLevel, cap);
-    onChange({ ...settings, minLevel: lo, maxLevel: hi });
-  }
-
-  return (
-    <div className="wild-setup">
-      <div className="wild-setup-inner">
-        <header className="wild-setup-header">
-          <div>
-            <h2>Selvagens</h2>
-            <p>Escolha onde procurar. Encoste em um Pokémon e aperte {explore.interact} ou Enter para enfrentá-lo.</p>
-          </div>
-          {board && resumeMap && (
-            <Button variant="secondary" onClick={onResume}>
-              <Compass aria-hidden="true" /> Voltar ao mapa: {resumeMap.name}
-              <span className="wild-count">{wildCount(board, boardPopulation)}</span>
-            </Button>
-          )}
-        </header>
-
-        <div className="wild-setup-grid">
-          <section className="game-panel" aria-labelledby="wild-region-title">
-            <h3 id="wild-region-title" className="game-section-title">Região</h3>
-            <div className="wild-region-list" role="radiogroup" aria-label="Região">
-              {regionNames.map((name, index) => {
-                const id = index + 1;
-                const open = unlocked.includes(id);
-                return (
-                  <button key={id} type="button" role="radio" aria-checked={settings.region === id} disabled={!open}
-                    className="wild-choice" onClick={() => onChange({ ...settings, region: id, map: null })}>
-                    <strong>{name}</strong>
-                    <span>{open ? `Geração ${id}` : <><Lock aria-hidden="true" /> Vença o campeão de {regionNames[index - 1]}</>}</span>
-                  </button>
-                );
-              })}
-              <button type="button" role="radio" aria-checked={mixed} disabled={!mixedOpen}
-                className="wild-choice" onClick={() => onChange({ ...settings, region: mixedRegion, map: null })}>
-                <strong>Todas as gerações</strong>
-                <span>{mixedOpen ? 'Mapa misto' : <><Lock aria-hidden="true" /> Complete todas as regiões</>}</span>
-              </button>
-            </div>
-          </section>
-
-          <div className="wild-setup-main">
-          <section className="game-panel" aria-labelledby="wild-info-title">
-            <h3 id="wild-info-title" className="game-section-title">{mixed ? 'Todas as gerações · Mapa misto' : `${regionNames[settings.region - 1]} · Geração ${settings.region}`}</h3>
-            {regionUnlocked ? (
-              <ul className="wild-facts">
-                {teamLevel === undefined ? <>
-                  <li>Insígnias: <b>{Math.min(badges, 8)}/8</b></li>
-                  <li>Nível máximo liberado: <b>{cap}</b> <small>(sobe a cada insígnia, membro da Elite dos 4 e com o campeão)</small></li>
-                </> : null}
-                <li>Pokémon por mapa: <b>{population.total}</b>, <b>{population.min === population.max ? population.max : `${population.min}–${population.max}`}</b> ao mesmo tempo{!mixed && <>{' '}
-                  <small>(sobe ao vencer todos os ginásios, a Elite dos 4 e o campeão desta região)</small></>}</li>
-                <li>Mapas com Pokémon nesta região: <b>{maps.length}</b> de {wildMaps.length}</li>
-                <li>Brilhante: <b>{oneIn(shiny.base)}</b>{shiny.base > shinyChance && <> <small>(com a Pesquisa brilhante)</small></>}{shiny.charm && <>
-                  {' '}· com o Amuleto Brilhante: <b>{shiny.boosted ? oneIn(shiny.boosted) : 'inativo nesta região'}</b>{' '}
-                  <small>(só vale nas regiões com a Pokédex toda capturada)</small></>}</li>
-                <li>Shadow <span className="shadow-mark">◆</span>: <b>{oneIn(shadow.base)}</b>{shadow.base > shadowChance && <> <small>(com a Pesquisa das sombras)</small></>}, sempre com IVs perfeitos{shadow.charm && <>
-                  {' '}· com o Amuleto Shadow: <b>{shadow.boosted ? oneIn(shadow.boosted) : 'inativo nesta região'}</b>{' '}
-                  <small>(só vale nas regiões com a Pokédex toda capturada)</small></>}</li>
-                <li>
-                  Hordas: {horde
-                    ? <><b>{Math.round(horde.chance * 100)}%</b> dos encontros, com <b>{horde.minSize} a {horde.maxSize}</b> Pokémon <small>(o brilho de cada um aparece no mapa; os IVs só ao clicar no Pokémon, na batalha)</small></>
-                    : <b>desativadas</b>} {!horde && <small>(compre o Amuleto de Horda na Loja por ₽ {hordeCharmPrice.toLocaleString('pt-BR')})</small>}
-                </li>
-                <li><span className="wild-stars" data-stars="3">★★★</span> IVs excelentes: <b>≈ {oneIn(chanceOfStars(3))}</b></li>
-                <li><span className="wild-stars" data-stars="4">★★★★</span> IVs perfeitos: <b>≈ {oneIn(chanceOfStars(4))}</b></li>
-                <li className="text-muted-foreground">
-                  Os especiais (<span className="wild-legend" data-grade="shadow">Shadow</span>,{' '}
-                  <span className="wild-legend" data-grade="shiny">brilhante</span>,{' '}
-                  <span className="wild-legend" data-grade="great">3★</span>,{' '}
-                  <span className="wild-legend" data-grade="perfect">4★</span>) ganham destaque e um aviso no mapa.
-                </li>
-              </ul>
-            ) : (
-              <p className="wild-locked"><Lock aria-hidden="true" /> Bloqueada. Conclua a região anterior para liberar.</p>
-            )}
-          </section>
-
-          <section className="game-panel wild-search-panel" aria-labelledby="wild-search-title">
-            <h3 id="wild-search-title" className="game-section-title">Procura</h3>
-            {teamLevel === undefined ? <>
-              <LevelField label="Nível mínimo" value={settings.minLevel} min={minWildLevel} max={cap}
-                onChange={(value) => setLevels(value, settings.maxLevel, 'min')} />
-              <LevelField label="Nível máximo" value={settings.maxLevel} min={minWildLevel} max={cap}
-                onChange={(value) => setLevels(settings.minLevel, value, 'max')} />
-              <p className="wild-note">Os níveis vão de {minWildLevel} até o máximo liberado ({cap}) e valem para todos os Pokémon deste mapa.</p>
-            </> : <p className="wild-note">Novos selvagens aparecem no nível médio da equipe: <b>{teamLevel}</b>.</p>}
-
-            <div className="wild-field-label" id="wild-map-label">Mapa</div>
-            <div className="wild-map-grid" role="radiogroup" aria-labelledby="wild-map-label">
-              <button type="button" role="radio" aria-checked={settings.map === null} className="wild-choice wild-map-choice"
-                onClick={() => onChange({ ...settings, map: null })}>
-                <strong>Sorteado</strong>
-                <span>Um dos {maps.length} mapas possíveis</span>
-              </button>
-              {wildMaps.map((entry) => {
-                const available = maps.includes(entry.id);
-                const disabled = !mayChoose || !available;
-                return (
-                  <button key={entry.id} type="button" role="radio" aria-checked={settings.map === entry.id} disabled={disabled}
-                    className="wild-choice wild-map-choice" title={entry.description}
-                    onClick={() => onChange({ ...settings, map: entry.id as WildMapId })}>
-                    <span className="wild-map-thumb" aria-hidden="true" style={{ backgroundImage: `url("${mapImageUrl(entry.id)}")` }} />
-                    <strong>{!mayChoose && <Lock aria-hidden="true" />}{entry.name}</strong>
-                    <span className="flex gap-1">{entry.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
-                    {mayChoose && !available && <span>Sem Pokémon ainda</span>}
-                  </button>
-                );
-              })}
-            </div>
-            {!mayChoose && (
-              <p className="wild-note"><Lock aria-hidden="true" /> Escolher o mapa será liberado ao vencer o Campeão da região. Por enquanto ele é sempre sorteado.</p>
-            )}
-
-            <Button className="wild-search-button" size="lg" disabled={!regionUnlocked} onClick={onSearch}>
-              <Search aria-hidden="true" /> Procurar selvagens <kbd className="game-key">{shortcutLabel(gameActions.confirm.key)}</kbd>
-            </Button>
-            {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-          </section>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 type Alert = { id: string; text: string; grade: Grade };
 
 function wildCount(board: WildBoard, population: WildPopulation) {
@@ -562,13 +374,14 @@ function wildCount(board: WildBoard, population: WildPopulation) {
 export default function WildScreen({ save, game, change }: Props) {
   const explore = useExploreKeys();
   const { wild, progress } = game;
-  const population = wildPopulation(progress, wild?.region ?? 1);
+  const population = wildPopulation(progress);
   const postGame = progress.cycle > 0;
   const teamLevel = postGame ? averageLevel(game.collection.team) : undefined;
   const standing = standingOf(progress);
-  const { badges, cap } = standing;
+  const { cap } = standing;
+  const caught = useMemo(() => new Set(progress.caughtSpecies), [progress.caughtSpecies]);
   const [view, setView] = useState<'config' | 'map'>(wild ? 'map' : 'config');
-  const [settings, setSettings] = useState<WildSettings>(() => wild ? settingsOf(wild, standing) : defaultSettings(cap));
+  const [settings, setSettings] = useState<WildSettings>(() => wild ? settingsOf(wild, standing) : defaultSettings(standing.cap));
   const [battleId, setBattleId] = useState<string | null>(null);
   const [teamOpen, setTeamOpen] = useState(false);
   /** Selvagem da captura direta em andamento (guardado inteiro: ele sai do mapa assim que a bola é lançada). */
@@ -636,7 +449,7 @@ export default function WildScreen({ save, game, change }: Props) {
     setConfirmSearch(false);
     let error: string | null = null;
     const failure = change((state) => {
-      const board = searchMap(settings, standingOf(state.progress), wildPopulation(state.progress, settings.region));
+      const board = searchMap(settings, standingOf(state.progress), wildPopulation(state.progress));
       if (typeof board === 'string') {
         error = board;
         return board;
@@ -666,7 +479,7 @@ export default function WildScreen({ save, game, change }: Props) {
   // O simulador chama isto de tempos em tempos; sem vaga ou sem Pokémon a aparecer, nada muda.
   function spawn() {
     change((state) => {
-      const currentPopulation = wildPopulation(state.progress, state.wild?.region ?? 1);
+      const currentPopulation = wildPopulation(state.progress);
       const level = state.progress.cycle > 0 ? averageLevel(state.collection.team) : undefined;
       const horde = hordeOdds(completedGenerations(state.progress), (state.progress.bag[hordeCharm] ?? 0) > 0);
       const board = state.wild && spawnNext(state.wild, standingOf(state.progress), currentPopulation, level, Math.random, horde, extraRollsOf(state.progress));
@@ -774,11 +587,9 @@ export default function WildScreen({ save, game, change }: Props) {
                 <span className="wild-count" title="Pokémon que ainda vão aparecer ou estão no mapa">
                   {wildCount(wild, population)}
                 </span>
-                <span className="wild-sub">
-                  {wild.region === mixedRegion ? 'Todas as gerações' : regionNames[wild.region - 1]} · {postGame ? `Novos encontros: Nv ${teamLevel}`
-                    : `Nv ${wild.minLevel}–${wild.maxLevel} · ${progress.badges} ${progress.badges === 1 ? 'insígnia' : 'insígnias'}`}
-                </span>
+                <span className="wild-sub">{postGame ? `Novos encontros: Nv ${teamLevel}` : `Nv ${wild.minLevel}–${wild.maxLevel}`}</span>
               </div>
+              <ResidentsPanel board={wild} caught={caught} />
               {specials.length > 0 && (
                 <ul className="wild-specials" aria-label="Pokémon especiais no mapa">
                   {specials.map((encounter) => {
@@ -799,7 +610,7 @@ export default function WildScreen({ save, game, change }: Props) {
             </div>
             <div className="wild-top-actions">
               <Button variant="secondary" disabled={Boolean(fighting)} onClick={() => setTeamOpen(true)}>
-                <Users aria-hidden="true" /> Equipe e itens
+                <Users aria-hidden="true" /> Equipe
               </Button>
               <Button variant="secondary" disabled={progress.money < fieldHealCost || Boolean(fighting)}
                 onClick={() => setMessage(change(healTeamInField) ?? 'Sua equipe foi curada no mapa por ₽ 500.')}>
@@ -825,24 +636,27 @@ export default function WildScreen({ save, game, change }: Props) {
           )}
 
           <div className="wild-hud wild-hud-bottom">
-            <p className="wild-chip wild-help">
-              <Footprints aria-hidden="true" /> <kbd className="game-key">{explore.up}{explore.left}{explore.down}{explore.right}</kbd> / <kbd className="game-key">↑↓←→</kbd> mover
-              <span aria-hidden="true">·</span> <kbd className="game-key">Shift</kbd> correr
-              <span aria-hidden="true">·</span> <kbd className="game-key">{explore.interact}</kbd> / <kbd className="game-key">Enter</kbd> enfrentar
-              <span aria-hidden="true">·</span> <kbd className="game-key">{explore.capture}</kbd> capturar
-              <span aria-hidden="true">·</span> <kbd className="game-key">{backLabel}</kbd> configuração
-            </p>
-            {near && !catching && !fighting && (
-              <div className="wild-prompt-actions">
-                <Button className="wild-prompt-button" onClick={() => startBattle(near.id)}>
-                  <Swords aria-hidden="true" /> Enfrentar {encounterName(near)} · Nv {near.level} <kbd className="game-key">{explore.interact}</kbd>
-                </Button>
-                <Button variant="secondary" className="wild-prompt-button" onClick={() => startCatch(near)}>
-                  <Crosshair aria-hidden="true" /> Capturar <kbd className="game-key">{explore.capture}</kbd>
-                </Button>
-              </div>
-            )}
-            {message && <p role="alert" className="wild-chip text-destructive">{message}</p>}
+            <TeamDock game={game} change={change} disabled={Boolean(fighting) || catching !== null} onOpenTeam={() => setTeamOpen(true)} />
+            <div className="wild-bottom-right">
+              {near && !catching && !fighting && (
+                <div className="wild-prompt-actions">
+                  <Button className="wild-prompt-button" onClick={() => startBattle(near.id)}>
+                    <Swords aria-hidden="true" /> Enfrentar {encounterName(near)} · Nv {near.level} <kbd className="game-key">{explore.interact}</kbd>
+                  </Button>
+                  <Button variant="secondary" className="wild-prompt-button" onClick={() => startCatch(near)}>
+                    <Crosshair aria-hidden="true" /> Capturar <kbd className="game-key">{explore.capture}</kbd>
+                  </Button>
+                </div>
+              )}
+              {message && <p role="alert" className="wild-chip text-destructive">{message}</p>}
+              <p className="wild-chip wild-help">
+                <Footprints aria-hidden="true" /> <kbd className="game-key">{explore.up}{explore.left}{explore.down}{explore.right}</kbd> mover
+                <span aria-hidden="true">·</span> <kbd className="game-key">Shift</kbd> correr
+                <span aria-hidden="true">·</span> <kbd className="game-key">{explore.interact}</kbd> enfrentar
+                <span aria-hidden="true">·</span> <kbd className="game-key">{explore.capture}</kbd> capturar
+                <span aria-hidden="true">·</span> <kbd className="game-key">{backLabel}</kbd> configuração
+              </p>
+            </div>
           </div>
 
           {cleared && (
@@ -857,9 +671,11 @@ export default function WildScreen({ save, game, change }: Props) {
           )}
         </>
       ) : (
-        <WildSetup badges={badges} cap={cap} standing={standing} populationFor={(region) => wildPopulation(progress, region)} mixedOpen={mixedUnlocked(progress)} horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
-          shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, ...shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shinyRollsOf(progress), researchBoost(progress).shiny) }}
-          shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, ...shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, (settings.region === mixedRegion ? completedDexes(progress).length > 0 : completedDexes(progress).includes(settings.region)), shadowRollsOf(progress), researchBoost(progress).shadow) }} teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} message={message}
+        <WildSetup standing={standing} population={population} dex={{ caught: caught.size, total: wildSpecies.length }}
+          horde={hordeOdds(completedGenerations(progress), (progress.bag[hordeCharm] ?? 0) > 0)}
+          shiny={{ charm: (progress.bag['shiny-charm'] ?? 0) > 0, ...shinyOdds((progress.bag['shiny-charm'] ?? 0) > 0, completedDexes(progress).length > 0, shinyRollsOf(progress), researchBoost(progress).shiny) }}
+          shadow={{ charm: (progress.bag['shadow-charm'] ?? 0) > 0, ...shadowOdds((progress.bag['shadow-charm'] ?? 0) > 0, completedDexes(progress).length > 0, shadowRollsOf(progress), researchBoost(progress).shadow) }}
+          teamLevel={teamLevel} settings={settings} onChange={setSettings} board={wild} boardCount={wild ? wildCount(wild, population) : ''} message={message}
           onSearch={() => startSearch()} onResume={() => { setMessage(null); setView('map'); }} />
       )}
 

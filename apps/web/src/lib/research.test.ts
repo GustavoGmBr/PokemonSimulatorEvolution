@@ -67,14 +67,14 @@ test('brilhante, Shadow e IVs valem nos selvagens', () => {
   const game = rich(newGame(8), { research: { shiny: 10, genetics: 10 } });
   assert.equal(shinyOdds(false, false, 1, extraRollsOf(game.progress).research!.shiny).base, shinyChance * 2);
   const standing = standingOf(game.progress);
-  const population = wildPopulation(game.progress, 1);
-  let board = searchMap({ region: 1, minLevel: 5, maxLevel: 5, map: null }, standing, population, seededRandom('mapa'));
+  const population = wildPopulation(game.progress);
+  let board = searchMap({ minLevel: 5, maxLevel: 5, map: null }, standing, population, seededRandom('mapa'));
   assert.ok(typeof board !== 'string');
   const next = spawnNext(board, standing, population, undefined, seededRandom('s'), null, extraRollsOf(game.progress))!;
   assert.ok(Object.values(next.encounters[0]!.ivs).every((iv) => iv >= 10));
   // Um sorteio logo abaixo do dobro da chance só dá brilhante com a pesquisa.
   const roll = () => shinyChance * 1.5;
-  board = searchMap({ region: 1, minLevel: 5, maxLevel: 5, map: null }, standing, population, seededRandom('mapa')) as typeof next;
+  board = searchMap({ minLevel: 5, maxLevel: 5, map: null }, standing, population, seededRandom('mapa')) as typeof next;
   assert.equal(spawnNext(board, standing, population, undefined, roll, null, extraRollsOf(game.progress))!.encounters[0]!.shiny, true);
   assert.equal(spawnNext(board, standing, population, undefined, roll)!.encounters[0]!.shiny, false);
 });
