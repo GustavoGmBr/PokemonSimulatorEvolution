@@ -1,4 +1,5 @@
 // Visual de cada bioma: cores e formas que o desenhador (zone-art.ts) usa para pintar a zona.
+import type { WildMapId } from '@pokesim-evolution/data/wild-maps';
 
 export type Obstacle = 'round' | 'pine' | 'snowpine' | 'dead' | 'palm' | 'spire' | 'wall' | 'pylon' | 'mushroom';
 export type DecorShape = 'flower' | 'spark' | 'shroom' | 'crystal' | 'light' | 'ember';
@@ -7,6 +8,7 @@ export type Building = {
   shape: 'gable' | 'flat' | 'ruin' | 'pagoda'; entrance: 'door' | 'hole' | 'arch';
 };
 export type Theme = {
+  biome: WildMapId;
   ground: [string, string]; groundDark: string; spec: [string, string]; darkSpec: [string, string]; seam?: string;
   tall: { base: string; blade: string; tip: string; shade: string };
   decor: { colors: string[]; shape: DecorShape };
@@ -27,7 +29,8 @@ const barnBuilding: Building = {
 
 /** Campina: o visual original, que serve de base para os outros biomas. */
 export const campinaTheme: Theme = {
-  ground: ['#7cc652', '#74be4b'], groundDark: '#4f9a3b', spec: ['#5eaa3b', '#9ad968'], darkSpec: ['#5fae48', '#3d8530'],
+  biome: 'campina',
+  ground: ['#84ba61', '#78ae58'], groundDark: '#487343', spec: ['#689e50', '#a4ce74'], darkSpec: ['#568649', '#3e6340'],
   tall: { base: '#58a63a', blade: '#3c8a2a', tip: '#98e060', shade: '#2f7524' },
   decor: { colors: ['#fff6d0', '#ffd23f', '#ff7aa8', '#ff5a4f', '#b690ff'], shape: 'flower' },
   trail: { a: '#d9bb7c', b: '#d2b274', dark: '#bf9d5c', light: '#e9d29c', edge: '#a9854a', mark: 'none' },
@@ -40,25 +43,27 @@ export const campinaTheme: Theme = {
   building: barnBuilding,
 };
 
-export const themes: Record<string, Theme> = {
+export const themes: Record<WildMapId, Theme> = {
   campina: campinaTheme,
   floresta: {
     ...campinaTheme,
-    ground: ['#4f9a43', '#489340'], groundDark: '#2f6f2d', spec: ['#37802f', '#78bf5c'], darkSpec: ['#3d8a36', '#235a24'],
+    biome: 'floresta',
+    ground: ['#578b61', '#497e57'], groundDark: '#29493d', spec: ['#40704f', '#80a96c'], darkSpec: ['#355b41', '#234337'],
     tall: { base: '#2f7f36', blade: '#1f6a2c', tip: '#79c964', shade: '#175a22' },
     decor: { colors: ['#e0453d', '#f1d36b', '#ffffff'], shape: 'shroom' },
     trail: { a: '#a98a5b', b: '#a18353', dark: '#8a6e44', light: '#c2a674', edge: '#6f5535', mark: 'none' },
     liquid: { a: '#3f8ca6', b: '#3a829b', hi: '#8fd0d8', lo: '#2f6f88', shore: '#7a6a45', foam: '#a8dcd4' },
-    tree: { outline: '#143f1c', body: '#1f6b2c', mid: '#2e8a3a', hi: '#61bd5a', trunk: '#4e331b', shadow: 'rgba(10,40,15,.4)' },
+    tree: { outline: '#193f35', body: '#275e49', mid: '#3a7855', hi: '#6fa772', trunk: '#4e3829', shadow: 'rgba(10,40,27,.35)' },
     building: { wall: '#8a5a32', wallDark: '#6f4626', roof: '#3f6b3a', roofHi: '#558a4a', trim: '#d8c9a3', door: '#4d2e17', doorDark: '#d8c9a3', shape: 'gable', entrance: 'door' },
   },
   litoral: {
     ...campinaTheme,
+    biome: 'litoral',
     ground: ['#e9d79d', '#e3d095'], groundDark: '#c9b57a', spec: ['#d1bb7e', '#f6ebc3'], darkSpec: ['#bfa86c', '#ad9758'],
     tall: { base: '#c8c27a', blade: '#8e9a48', tip: '#dfe39a', shade: '#76833a' },
     decor: { colors: ['#ffffff', '#ff9fb8', '#ffd9a0'], shape: 'spark' },
     trail: { a: '#d4be86', b: '#cdb67e', dark: '#b79f67', light: '#e6d4a4', edge: '#a38b55', mark: 'none' },
-    liquid: { a: '#2f9be0', b: '#2a90d6', hi: '#a6e0fb', lo: '#1f7cc0', shore: '#f6ecc4', foam: '#ffffff' },
+    liquid: { a: '#259bb2', b: '#2289ad', hi: '#61c5cc', lo: '#24739f', shore: '#80c8b7', foam: '#f5f5d9' },
     obstacle: 'palm',
     tree: { outline: '#245c2a', body: '#3a9a46', mid: '#58b85a', hi: '#9be07a', trunk: '#8a6236', shadow: 'rgba(90,70,30,.3)' },
     rock: { shadow: 'rgba(0,0,0,.2)', a: '#7e7a82', b: '#a39ea6', c: '#cdc8cf', d: '#66626b' },
@@ -66,38 +71,41 @@ export const themes: Record<string, Theme> = {
   },
   vulcao: {
     ...campinaTheme,
-    ground: ['#5d5652', '#57504c'], groundDark: '#3a3431', spec: ['#443d3a', '#7a706a'], darkSpec: ['#2f2926', '#4c4440'],
+    biome: 'vulcao',
+    ground: ['#69504e', '#584347'], groundDark: '#33272f', spec: ['#4c393e', '#87645a'], darkSpec: ['#2f242a', '#4a363b'],
     tall: { base: '#4b3f3b', blade: '#ff6a2a', tip: '#ffc65a', shade: '#2c2422' },
     decor: { colors: ['#ff8a2a', '#ffd23f', '#ff5a2a'], shape: 'ember' },
     trail: { a: '#7d6a5b', b: '#766354', dark: '#5f4e42', light: '#9a8473', edge: '#46382f', mark: 'none' },
-    liquid: { a: '#ff6a1f', b: '#f55a14', hi: '#ffd25a', lo: '#d9400d', shore: '#3a2c28', foam: '#ff9a3c' },
+    liquid: { a: '#ea572e', b: '#d8422a', hi: '#ffad55', lo: '#ad332d', shore: '#6e3438', foam: '#ffbf59' },
     plank: { base: '#4d4040', post: '#2c2422', hi: '#6b5a58' },
     obstacle: 'spire',
     tree: { outline: '#1c1614', body: '#3a312e', mid: '#554a46', hi: '#ff7a3a', trunk: '#241d1b', shadow: 'rgba(0,0,0,.4)' },
     rock: { shadow: 'rgba(0,0,0,.3)', a: '#46403d', b: '#665e5a', c: '#8a817c', d: '#2e2926' },
     fence: { rail: '#4d4040', railHi: '#6b5a58', post: '#2c2422', postHi: '#554a46' },
-    building: { wall: '#4a403d', wallDark: '#3a3230', roof: '#8e2d1c', roofHi: '#b94526', trim: '#d9a066', door: '#ff8a2a', doorDark: '#2c2422', shape: 'flat', entrance: 'arch' },
+    building: { wall: '#4a403d', wallDark: '#3a3230', roof: '#8e2d1c', roofHi: '#b94526', trim: '#d9a066', door: '#302531', doorDark: '#e38d50', shape: 'flat', entrance: 'arch' },
   },
   caverna: {
     ...campinaTheme,
-    ground: ['#6b6460', '#655e5a'], groundDark: '#3f3a37', spec: ['#4f4945', '#8a827c'], darkSpec: ['#3a3532', '#55504b'],
+    biome: 'caverna',
+    ground: ['#656473', '#55566a'], groundDark: '#312f43', spec: ['#49495d', '#838092'], darkSpec: ['#292a3b', '#464257'],
     tall: { base: '#58524e', blade: '#3d3834', tip: '#a39a92', shade: '#2e2a27' },
     decor: { colors: ['#7ad7ff', '#d68aff', '#ffd27a'], shape: 'crystal' },
     trail: { a: '#8a7a68', b: '#837361', dark: '#6a5c4c', light: '#a89683', edge: '#4f4437', mark: 'rails' },
     liquid: { a: '#2c5f9a', b: '#275790', hi: '#6fb0e8', lo: '#1f4a80', shore: '#5a524c', foam: '#7da8d0' },
     obstacle: 'wall',
-    tree: { outline: '#25211f', body: '#4a4340', mid: '#625a56', hi: '#8b827c', trunk: '#3a3330', shadow: 'rgba(0,0,0,.35)' },
+    tree: { outline: '#242537', body: '#3d3e52', mid: '#514f67', hi: '#777389', trunk: '#343346', shadow: 'rgba(19,16,35,.35)' },
     rock: { shadow: 'rgba(0,0,0,.3)', a: '#524b47', b: '#716a65', c: '#948c86', d: '#38332f' },
     fence: { rail: '#7a5a34', railHi: '#a2794a', post: '#523a1f', postHi: '#8a6a40' },
     building: { wall: '#5b4630', wallDark: '#46341f', roof: '#3a3330', roofHi: '#524a45', trim: '#a2794a', door: '#0e0c0b', doorDark: '#a2794a', shape: 'flat', entrance: 'hole' },
   },
   pantano: {
     ...campinaTheme,
-    ground: ['#5c6b3c', '#566437'], groundDark: '#3c4a2a', spec: ['#444f2b', '#7e8c52'], darkSpec: ['#34402a', '#4f5e38'],
+    biome: 'pantano',
+    ground: ['#626f51', '#505f4c'], groundDark: '#36483d', spec: ['#475847', '#788262'], darkSpec: ['#34483f', '#455747'],
     tall: { base: '#4a5a30', blade: '#33441f', tip: '#9aae62', shade: '#27351a' },
     decor: { colors: ['#c58aff', '#8affc6', '#e6b3ff'], shape: 'light' },
     trail: { a: '#7a6a4a', b: '#736444', dark: '#5f5138', light: '#92825c', edge: '#463b28', mark: 'none' },
-    liquid: { a: '#4a6b4a', b: '#446243', hi: '#86a878', lo: '#365236', shore: '#6b5f3c', foam: '#9bb88a' },
+    liquid: { a: '#426e63', b: '#385f58', hi: '#739782', lo: '#2c4f4b', shore: '#64694b', foam: '#8c9e70' },
     plank: { base: '#6b5233', post: '#4a371f', hi: '#8a6d46' },
     obstacle: 'dead',
     tree: { outline: '#1b1f16', body: '#3d3a2c', mid: '#57523f', hi: '#7a7358', trunk: '#2f2b20', shadow: 'rgba(15,25,10,.4)' },
@@ -107,7 +115,8 @@ export const themes: Record<string, Theme> = {
   },
   tecnologico: {
     ...campinaTheme,
-    ground: ['#8f9ba8', '#8996a3'], groundDark: '#5e6a77', spec: ['#7b8795', '#b5c0cc'], darkSpec: ['#4f5a66', '#6f7b88'], seam: '#76828f',
+    biome: 'tecnologico',
+    ground: ['#768999', '#697d90'], groundDark: '#3a4a5e', spec: ['#566d80', '#a4b6bd'], darkSpec: ['#3e4e65', '#556a7d'], seam: '#526879',
     tall: { base: '#6e7a87', blade: '#2c3440', tip: '#5fd3ff', shade: '#3b4552' },
     decor: { colors: ['#5fe8ff', '#ffe14a', '#ff6a8a'], shape: 'light' },
     trail: { a: '#4f5966', b: '#4a5461', dark: '#3b4450', light: '#6b7683', edge: '#2e3640', mark: 'dash' },
@@ -121,7 +130,8 @@ export const themes: Record<string, Theme> = {
   },
   pico: {
     ...campinaTheme,
-    ground: ['#eef4f9', '#e6eef5'], groundDark: '#c9d7e3', spec: ['#cfdde9', '#ffffff'], darkSpec: ['#b9c9d8', '#dbe6ef'],
+    biome: 'pico',
+    ground: ['#e7eff2', '#d7e6ef'], groundDark: '#a8c4d6', spec: ['#c5dbe7', '#f7fbf6'], darkSpec: ['#99b8cc', '#c7dbe6'],
     tall: { base: '#d2e1ee', blade: '#a9c2d8', tip: '#ffffff', shade: '#8fb0cc' },
     decor: { colors: ['#9fe6ff', '#ffffff', '#c4b8ff'], shape: 'crystal' },
     trail: { a: '#b9b5ad', b: '#b2aea6', dark: '#9a968e', light: '#d3cfc7', edge: '#7e7a72', mark: 'none' },
@@ -135,11 +145,12 @@ export const themes: Record<string, Theme> = {
   },
   santuario: {
     ...campinaTheme,
-    ground: ['#a8d9b0', '#9fd3aa'], groundDark: '#6ea88b', spec: ['#86c496', '#d5f5dc'], darkSpec: ['#5f9c82', '#8cc9b0'],
+    biome: 'santuario',
+    ground: ['#9dc8ae', '#86bba7'], groundDark: '#588d86', spec: ['#76a89a', '#c1dec2'], darkSpec: ['#57877e', '#78aca0'],
     tall: { base: '#86cfa0', blade: '#4fae86', tip: '#d6fff0', shade: '#3f9272' },
     decor: { colors: ['#ff9fe6', '#9ff2ff', '#fff3a0'], shape: 'spark' },
     trail: { a: '#d8d2e8', b: '#d0c9e2', dark: '#b8b0d0', light: '#efeaf8', edge: '#9d94bb', mark: 'stones' },
-    liquid: { a: '#6fd0e8', b: '#64c6e0', hi: '#d6f8ff', lo: '#4aa8cc', shore: '#efeaf8', foam: '#ffffff' },
+    liquid: { a: '#66bdd5', b: '#62a9cc', hi: '#b0e8eb', lo: '#528bb9', shore: '#96d8d7', foam: '#e4fbf2' },
     plank: { base: '#cfc8e2', post: '#a79fc2', hi: '#efeaf8' },
     obstacle: 'mushroom',
     tree: { outline: '#5a2f8a', body: '#a15be0', mid: '#c185f0', hi: '#ffd6ff', trunk: '#efe0f5', shadow: 'rgba(80,40,120,.3)' },

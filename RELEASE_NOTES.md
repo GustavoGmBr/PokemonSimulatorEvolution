@@ -1,3 +1,9 @@
+## Pokémon Simulator Evolution 1.15.1
+
+- **Os nove mapas receberam acabamento visual:** cada bioma ganhou texturas, paleta e detalhes próprios nas construções. O Litoral tem águas rasas e um píer mais definido, a Mina tem trilhos nos corredores e o Complexo Tecnológico ganhou sinalização no piso e painéis solares.
+- **Miniaturas atualizadas:** a nova arte também aparece no seletor de biomas e no menu de Zonas.
+
+
 ## Pokémon Simulator Evolution 1.15.0
 
 - **Os 9 mapas de selvagens foram refeitos:** cada bioma agora tem o dobro do tamanho em cada lado (96 × 56 tiles) e arte nova em pixel art, com cores, obstáculos e construção próprios: campo com celeiro, floresta com cabana, praia com palmeiras e píer, vulcão com lava, caverna com entrada de mina, pântano com cemitério e capela em ruínas, complexo tecnológico com laboratório, pico nevado com dojo e santuário com cogumelos gigantes.
