@@ -28,7 +28,7 @@ import { gateAt, gatesOf, neighborOf, oppositeSide, type Gate, type Side } from 
 import { adoptBoard, enterZone, renewZone, teleportTo } from '@/lib/world';
 import { WildZonesDialog } from './wild-zones';
 import { ResidentsPanel, TeamDock } from './wild-hud';
-import { bodyFit } from '@/lib/sprite-fit';
+import { bodyFit, sheetRow, sheetRowsOf } from '@/lib/sprite-fit';
 import { BallFx, type BallFxHandle } from './ball-fx';
 // A batalha carrega junto com os dados de golpes e espécies só quando a primeira luta começa.
 const BattleScreen = lazy(() => import('./battle-screen'));
@@ -161,7 +161,7 @@ function WildWorld(props: WorldProps) {
       element.style.transform = `translate3d(${walker.x * tile}px, ${walker.y * tile}px, 0)`;
       element.style.zIndex = String(Math.round(walker.y * 100));
       for (const sprite of element.querySelectorAll<HTMLElement>('.wild-sprite')) {
-        sprite.style.backgroundPosition = sheetPosition(frameColumn(walker), walker.facing + rowOffset);
+        sprite.style.backgroundPosition = sheetPosition(frameColumn(walker), sheetRow(sprite.closest<HTMLElement>('.wild-body')?.dataset.rows, walker.facing) + rowOffset);
       }
     }
 
@@ -367,7 +367,7 @@ function WildWorld(props: WorldProps) {
                 if (element) actorEls.current.set(encounter.id, element);
                 else actorEls.current.delete(encounter.id);
               }}>
-              <div className="wild-body wild-body-pokemon" data-grade={grade ?? undefined} style={bodyFit(entry?.sprite)}>
+              <div className="wild-body wild-body-pokemon" data-grade={grade ?? undefined} data-rows={sheetRowsOf(entry?.sprite)} style={bodyFit(entry?.sprite)}>
                 {grade && <span className="wild-aura" aria-hidden="true" />}
                 {entry?.sprite && encounter.horde?.slice(1).map((member, slot) => (
                   <span key={slot} className={member.shadow ? 'wild-sprite wild-echo shadow-aura' : 'wild-sprite wild-echo'} aria-hidden="true" data-slot={slot}
@@ -397,7 +397,7 @@ function WildWorld(props: WorldProps) {
 
         {companion && (
           <div ref={companionRef} className="wild-entity">
-            <div className="wild-body wild-body-pokemon" style={bodyFit(companion.sprite)}>
+            <div className="wild-body wild-body-pokemon" data-rows={sheetRowsOf(companion.sprite)} style={bodyFit(companion.sprite)}>
               <span className="wild-sprite" role="img" aria-label={`Seu companheiro: ${companion.name}`}
                 style={{ backgroundImage: `url("${spriteSheetUrl(companion.sprite, companion.shiny)}")` }} />
             </div>

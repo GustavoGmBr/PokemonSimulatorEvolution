@@ -1,3 +1,7 @@
+## Pokémon Simulator Evolution 1.15.3
+
+- **Dreepy andava de costas:** a folha de sprites dele tem as linhas em outra ordem (frente, costas, esquerda, direita), então no mapa ele aparecia virado para o lado errado. Agora cada direção usa a linha certa.
+
 ## Pokémon Simulator Evolution 1.15.2
 
 - **Mapas mais cheios, com a régua dos ginásios menor:** a régua agora libera de 6 a 12 Pokémon soltos ao mesmo tempo e de 16 a 36 no total por mapa. O resto vem de duas pesquisas novas, na aba **Mapa**: **Enxame** (+2 soltos ao mesmo tempo por nível) e **Reforço de população** (+6 Pokémon por mapa por nível). No nível máximo chegam a 30 soltos e 90 no total.
