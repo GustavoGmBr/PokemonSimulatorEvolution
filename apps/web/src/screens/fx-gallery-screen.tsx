@@ -40,7 +40,7 @@ export function FxGalleryScreen() {
       </nav>
       <div className="fx-layout">
         <div className="fx-view">
-          <FxStage ref={stage} scene="campina" playerSheet={bulbasaur} enemySheet={charmander} />
+          <FxStage ref={stage} scene="campina" playerSprite={{ sheet: bulbasaur, sprite: 'BULBASAUR' }} enemySprite={{ sheet: charmander, sprite: 'CHARMANDER' }} />
           <div className="fx-sides">
             <button type="button" aria-pressed={side === 'jogador'} onClick={() => setSide('jogador')}>Jogador ataca</button>
             <button type="button" aria-pressed={side === 'adversario'} onClick={() => setSide('adversario')}>Adversário ataca</button>

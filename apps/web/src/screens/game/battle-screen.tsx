@@ -5,7 +5,7 @@ import { battleMoves, getBattleItem } from '@pokesim-evolution/data/battle-data'
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
 import { spriteSheetUrl } from './pokedex-media';
 import { BallFx, type BallFxHandle } from './ball-fx';
-import { FxStage, type FxStageHandle, type SpriteState } from './battle-fx-stage';
+import { FxStage, type CombatSprite, type FxStageHandle, type SpriteState } from './battle-fx-stage';
 import { palettes, pickAnimation, type FxType } from '@/lib/battle-fx';
 import { type GameState } from '@/lib/game-state';
 import type { WildEncounter } from '@/lib/wild';
@@ -61,11 +61,12 @@ const typeLabels: Record<string, string> = {
   ground: 'Terra', flying: 'Voador', psychic: 'Psíquico', bug: 'Inseto', rock: 'Pedra', ghost: 'Fantasma', dragon: 'Dragão', dark: 'Sombrio', steel: 'Aço', fairy: 'Fada',
 };
 
-const spriteOf = ({ speciesId, shiny, form }: Pick<Mon, 'speciesId' | 'shiny' | 'form'>) => {
+const spriteOf = ({ speciesId, shiny, form }: Pick<Mon, 'speciesId' | 'shiny' | 'form'>): CombatSprite => {
   const variant = formOf({ species: speciesId, form });
   const local = variant && localFormSprite(variant.name);
   const entry = getPokemon(speciesId);
   return {
+    sprite: local ?? entry?.sprite, shiny, form: variant?.kind,
     sheet: local ? spriteSheetUrl(local, shiny) : entry ? spriteSheetUrl(entry.sprite, shiny) : '',
     art: variant && !local ? remoteFormSprite(variant.spriteId, shiny) : undefined,
   };
@@ -199,18 +200,29 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
   const pickFoe = (index: number) => { setRevealed((list) => (list.includes(index) ? list : [...list, index])); focusOn(index); };
   const focusOn = (index: number) => setDisplay((d) => (d.foes?.[index] ? { ...d, foe: d.foes[index]!, foeState: d.foes[index]!.state, pop: null } : d));
 
+  function ballPoints() {
+    const me = arenaLayout.spots.jogador;
+    const them = arenaLayout.spots.adversario;
+    const source = stage.current?.body('jogador');
+    const target = stage.current?.body('adversario');
+    return {
+      from: { x: (source?.x ?? me.x * 100) + 5, y: source?.y ?? (me.y - .14) * 100 },
+      to: target ?? { x: them.x * 100, y: (them.y - .11) * 100 },
+      ground: { x: them.x * 100, y: (them.y - .04) * 100 },
+    };
+  }
+
   /** Arremesso da Poké Bola: sai do jogador, engole o selvagem, cai no chão e balança; o resultado vem do motor. */
   async function throwBall(ev: Extract<BattleEvent, { k: 'ball' }>) {
     // Horda: a bola vai no adversário escolhido, que sobe para o palco antes do arremesso.
     const horde = ev.target !== undefined ? { index: ev.target } : null;
-    if (horde) focusOn(horde.index);
-    const me = arenaLayout.spots.jogador;
-    const them = arenaLayout.spots.adversario;
+    if (horde) {
+      focusOn(horde.index);
+      await new Promise(requestAnimationFrame);
+    }
     await ballFx.current?.play({
       ball: ev.ball, unit: '%', arc: 24, caught: ev.caught, shakes: ev.shakes, speed: speed.current,
-      from: { x: me.x * 100 + 5, y: (me.y - 0.14) * 100 },
-      to: { x: them.x * 100, y: (them.y - 0.11) * 100 },
-      ground: { x: them.x * 100, y: (them.y - 0.04) * 100 },
+      ...ballPoints(),
       onOpen: () => (horde ? setFoeState(horde.index, 'captured') : setDisplay((d) => ({ ...d, foeState: 'captured' }))),
       onRelease: () => (horde ? setFoeState(horde.index, 'idle') : setDisplay((d) => ({ ...d, foeState: 'idle' }))),
       onCaught: () => { playEffect('catching'); if (horde) setFoeState(horde.index, 'captured', { gone: true, hp: 0 }); },
@@ -221,16 +233,13 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
     if (!opponent || bossBusy || bossCaught) return;
     const boss = opponent.team[0]!;
     const attempt = throwAtBoss(boss, ball, game.collection.team);
-    const me = arenaLayout.spots.jogador;
-    const them = arenaLayout.spots.adversario;
     setBossBusy(true);
     setBag((current) => ({ ...current, [ball]: Math.max(0, (current[ball] ?? 0) - 1) }));
     setDisplay((d) => ({ ...d, foeState: 'idle' }));
+    await new Promise(requestAnimationFrame);
     await ballFx.current?.play({
       ball, unit: '%', arc: 24, caught: attempt.caught, shakes: attempt.shakes, speed: speed.current,
-      from: { x: me.x * 100 + 5, y: (me.y - 0.14) * 100 },
-      to: { x: them.x * 100, y: (them.y - 0.11) * 100 },
-      ground: { x: them.x * 100, y: (them.y - 0.04) * 100 },
+      ...ballPoints(),
       onOpen: () => setDisplay((d) => ({ ...d, foeState: 'captured' })),
       onRelease: () => setDisplay((d) => ({ ...d, foeState: 'idle' })),
       onCaught: () => { playEffect('catching'); },
@@ -498,8 +507,8 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
             title={`${gameActions.autoBattle.label} (${shortcutLabel(gameActions.autoBattle.key)})`}>Auto-batalha {settings.autoBattle ? 'ligada' : 'desligada'}</button>
           <button type="button" onClick={() => setFast((f) => !f)} aria-pressed={fast}>Velocidade {fast ? '×2' : '×1'}</button>
         </div>
-        <FxStage ref={stage} scene={scene} playerSheet={playerSprite.sheet} playerArt={playerSprite.art} playerShadow={display.player.shadow}
-          enemySheet={foeSprite.sheet} enemyArt={foeSprite.art} enemyShadow={display.foe.shadow} playerState={display.playerState} enemyState={display.foeState}
+        <FxStage ref={stage} scene={scene} playerSprite={playerSprite} playerShadow={display.player.shadow}
+          enemySprite={foeSprite} enemyShadow={display.foe.shadow} playerState={display.playerState} enemyState={display.foeState}
           others={display.foes?.flatMap((entry, index) => (index === display.foe.index ? [] : [{
             key: `${battle.foe.team[index]!.ref || 'horda'}:${index}`, ...spriteOf(entry), shadow: entry.shadow, state: entry.state,
             label: `${entry.name} nível ${entry.level}`, onPick: () => { if (!busy && !ended) pickFoe(index); },

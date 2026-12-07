@@ -1,5 +1,5 @@
 import { fxAnimations } from './animations';
-import { FX_H, FX_W, buildAnimation, renderFrame, type Built, type Env, type Frame, type FxAnimation } from './engine';
+import { FX_H, FX_W, buildAnimation, renderFrame, type Built, type Env, type Frame, type FxAnimation, type P } from './engine';
 import { fxTypes, palettes, type FxType } from './glyphs';
 
 export { fxAnimations, fxTypes, palettes, FX_W, FX_H };
@@ -16,9 +16,11 @@ export function animationsOf(type: FxType, kind?: MoveCategory): FxAnimation[] {
   return fxAnimations.filter((a) => a.type === type && (!kind || a.kind === kind));
 }
 
-export function makeEnv(attacker: 'jogador' | 'adversario', type: FxType, seed: number): Env {
+type Bodies = Partial<Record<'jogador' | 'adversario', P | undefined>>;
+
+export function makeEnv(attacker: 'jogador' | 'adversario', type: FxType, seed: number, centers?: Bodies): Env {
   const defender = attacker === 'jogador' ? 'adversario' : 'jogador';
-  const body = (side: 'jogador' | 'adversario') => ({ x: feet[side].x, y: feet[side].y - bodyOffset[side] });
+  const body = (side: 'jogador' | 'adversario') => centers?.[side] ?? { x: feet[side].x, y: feet[side].y - bodyOffset[side] };
   return {
     src: body(attacker), tgt: body(defender), srcFeet: { ...feet[attacker] }, tgtFeet: { ...feet[defender] },
     dir: attacker === 'jogador' ? 1 : -1, pal: palettes[type], seed,
@@ -126,10 +128,10 @@ export function clearStage(stage: FxStage) {
 export interface FxPlayback { done: Promise<void>; cancel: () => void; duration: number }
 
 /** Toca a animação sobre a arena. A promessa resolve ao terminar (ou ao cancelar). */
-export function playAnimation(stage: FxStage, animation: FxAnimation, attacker: 'jogador' | 'adversario', seed = 1, speed = 1): FxPlayback {
+export function playAnimation(stage: FxStage, animation: FxAnimation, attacker: 'jogador' | 'adversario', seed = 1, speed = 1, centers?: Bodies): FxPlayback {
   prepareCanvas(stage.canvas);
   const g = stage.canvas.getContext('2d');
-  const built: Built = buildAnimation(animation, makeEnv(attacker, animation.type, seed));
+  const built: Built = buildAnimation(animation, makeEnv(attacker, animation.type, seed, centers));
   const total = built.duration + 80;
   if (!g) return { done: Promise.resolve(), cancel: () => {}, duration: total };
   g.imageSmoothingEnabled = false;

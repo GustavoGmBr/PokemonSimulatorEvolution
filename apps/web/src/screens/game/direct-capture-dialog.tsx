@@ -40,7 +40,7 @@ export default function DirectCaptureDialog({ encounter, game, onThrow, onClose 
         </DialogHeader>
 
         <div className="wild-dialog-body">
-          {entry && <GameSprite sprite={entry.sprite} shiny={encounter.shiny} shadow={encounter.shadow} label={name} className="wild-dialog-sprite" />}
+          {entry && <GameSprite sprite={entry.sprite} shiny={encounter.shiny} shadow={encounter.shadow} label={name} className="wild-dialog-sprite" proportional />}
           {quality.stars > 0 && (
             <p className="wild-iv" data-stars={quality.stars}>
               <span className="wild-stars" role="img" aria-label={`${quality.stars} de 4 estrelas`}>{starText(quality.stars)}</span>

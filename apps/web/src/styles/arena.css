@@ -26,34 +26,28 @@
   width: 0;
   height: 0;
 }
-.battle-arena-spot > * {
-  position: absolute;
-  left: 0;
-  bottom: -1.2cqw;
-  transform: translateX(-50%);
-}
-.battle-arena-spot::before {
-  content: '';
+.battle-ground-shadow {
   position: absolute;
   left: 0;
   top: 0;
-  width: 9cqw;
-  height: 2.2cqw;
+  height: 1.6cqw;
   translate: -50% -50%;
   border-radius: 50%;
   background: rgb(0 0 0 / .28);
 }
 
-/* Pokémon da batalha: quadro de 64px da folha de sprites (linha 1 = olhando à esquerda, 2 = à direita). */
+/* Os limites visíveis do quadro alinham a silhueta e os pés à plataforma. */
 .battle-sprite {
+  position: absolute;
   display: block;
   overflow: hidden;
   aspect-ratio: 1;
-  width: 16cqw;
-  transform-origin: 50% 88%;
+  width: var(--sprite-frame);
+  left: calc(-1 * var(--sprite-center) * var(--sprite-frame));
+  bottom: calc((var(--sprite-feet) - 1) * var(--sprite-frame));
+  transform-origin: calc(var(--sprite-center) * 100%) calc(var(--sprite-feet) * 100%);
   will-change: transform, filter, opacity;
 }
-.battle-sprite[data-side="adversario"] { width: 16cqw; }
 .battle-sprite > img {
   position: absolute;
   left: 0;
@@ -61,10 +55,9 @@
   max-width: none;
   height: 400%;
   image-rendering: pixelated;
-  top: -200%;
+  top: calc(-100% * var(--sprite-row));
 }
-.battle-sprite[data-facing="esquerda"] > img { top: -100%; }
-.battle-sprite[data-facing] > img.battle-form-art { top: 0; width: 100%; height: 100%; object-fit: contain; }
+.battle-sprite[data-facing] > img.battle-form-art { top: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
 .battle-sprite[data-facing="direita"] > img.battle-form-art { scale: -1 1; }
 /* Camada de efeitos dos golpes: cobre a arena inteira. */
 .battle-fx-canvas {
@@ -74,9 +67,9 @@
   height: 100%;
   image-rendering: pixelated;
   pointer-events: none;
-  z-index: 5;
+  z-index: 150;
 }
-.battle-arena-shaker { position: absolute; inset: 0; }
+.battle-arena-shaker { position: absolute; inset: 0; isolation: isolate; }
 
 /* Galeria de animações (#/animacoes) */
 .fx-gallery { max-width: 70rem; margin: 0 auto; padding: 1rem; display: grid; gap: .9rem; }
@@ -110,7 +103,7 @@
 @keyframes battle-enter { from { opacity: 0; transform: translateY(-10%) scale(.6); } to { opacity: 1; transform: none; } }
 
 /* Horda: adversários fora de destaque, menores; clicar escolhe o alvo. */
-.battle-horde-sprite { width: 11cqw; padding: 0; border: 0; background: none; cursor: pointer; }
+.battle-horde-sprite { padding: 0; border: 0; background: none; cursor: pointer; }
 .battle-horde-sprite[data-state="idle"]:hover { filter: brightness(1.25); }
 .battle-horde-sprite:focus-visible { outline: .4cqw solid #facc15; outline-offset: .2cqw; border-radius: 1cqw; }
 .battle-horde-sprite:not([data-state="idle"]) { pointer-events: none; }

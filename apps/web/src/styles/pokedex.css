@@ -106,9 +106,9 @@
   height: 400%;
   image-rendering: pixelated;
 }
-.dex-thumb > img.pokemon-form-preview:not(.pokemon-form-fallback),
-.dex-portrait > img.pokemon-form-preview:not(.pokemon-form-fallback),
-.pc-sprite > img.pokemon-form-preview:not(.pokemon-form-fallback) { width: 100%; height: 100%; object-fit: contain; }
+.dex-thumb > img.pokemon-form-preview,
+.dex-portrait > img.pokemon-form-preview,
+.pc-sprite > img.pokemon-form-preview { width: 100%; height: 100%; object-fit: contain; }
 .dex-requirements { display: grid; gap: .25rem; padding-inline-start: 1rem; list-style: disc; color: var(--muted-foreground); font-size: .78rem; }
 .dex-moves { width: 100%; table-layout: fixed; margin-top: .65rem; font-size: .8rem; }
 .dex-moves th, .dex-moves td { padding: .45rem .3rem; border-bottom: 1px solid var(--border); text-align: left; overflow-wrap: anywhere; }

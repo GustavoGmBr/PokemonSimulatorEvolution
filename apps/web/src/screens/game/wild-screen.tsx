@@ -28,7 +28,7 @@ import { gateAt, gatesOf, neighborOf, oppositeSide, type Gate, type Side } from 
 import { adoptBoard, enterZone, renewZone, teleportTo } from '@/lib/world';
 import { WildZonesDialog } from './wild-zones';
 import { ResidentsPanel, TeamDock } from './wild-hud';
-import { bodyFit, sheetRow, sheetRowsOf } from '@/lib/sprite-fit';
+import { bodyFit, sheetRow, sheetRowsOf, spriteFit } from '@/lib/sprite-fit';
 import { BallFx, type BallFxHandle } from './ball-fx';
 // A batalha carrega junto com os dados de golpes e espécies só quando a primeira luta começa.
 const BattleScreen = lazy(() => import('./battle-screen'));
@@ -86,7 +86,7 @@ type WorldProps = {
   trainerUrl: string | null;
   /** Folha do treinador correndo, quando existe; sem ela, correr só acelera a animação de andar. */
   trainerRunUrl: string | null;
-  companion: { uid: string; sprite: string; shiny: boolean; name: string } | null;
+  companion: { uid: string; sprite: string; shiny: boolean; name: string; form?: string } | null;
   paused: boolean;
   /** Setas do HUD que apontam para os Pokémon especiais fora da tela (preenchidas pelo simulador). */
   arrows: MutableRefObject<Map<string, HTMLElement>>;
@@ -160,8 +160,11 @@ function WildWorld(props: WorldProps) {
       if (!element) return;
       element.style.transform = `translate3d(${walker.x * tile}px, ${walker.y * tile}px, 0)`;
       element.style.zIndex = String(Math.round(walker.y * 100));
+      const frame = frameColumn(walker);
+      const body = element.firstElementChild as HTMLElement | null;
+      if (body?.classList.contains('wild-body-pokemon') && body.dataset.facing !== String(walker.facing)) body.dataset.facing = String(walker.facing);
       for (const sprite of element.querySelectorAll<HTMLElement>('.wild-sprite')) {
-        sprite.style.backgroundPosition = sheetPosition(frameColumn(walker), sheetRow(sprite.closest<HTMLElement>('.wild-body')?.dataset.rows, walker.facing) + rowOffset);
+        sprite.style.backgroundPosition = sheetPosition(frame, sheetRow(sprite.dataset.rows, walker.facing) + rowOffset);
       }
     }
 
@@ -367,14 +370,14 @@ function WildWorld(props: WorldProps) {
                 if (element) actorEls.current.set(encounter.id, element);
                 else actorEls.current.delete(encounter.id);
               }}>
-              <div className="wild-body wild-body-pokemon" data-grade={grade ?? undefined} data-rows={sheetRowsOf(entry?.sprite)} style={bodyFit(entry?.sprite)}>
+              <div className="wild-body wild-body-pokemon" data-grade={grade ?? undefined} style={bodyFit(entry?.sprite, encounter.shiny)}>
                 {grade && <span className="wild-aura" aria-hidden="true" />}
                 {entry?.sprite && encounter.horde?.slice(1).map((member, slot) => (
-                  <span key={slot} className={member.shadow ? 'wild-sprite wild-echo shadow-aura' : 'wild-sprite wild-echo'} aria-hidden="true" data-slot={slot}
+                  <span key={slot} className={member.shadow ? 'wild-sprite wild-echo shadow-aura' : 'wild-sprite wild-echo'} aria-hidden="true" data-slot={slot} data-rows={sheetRowsOf(entry.sprite, member.shiny)}
                     style={{ backgroundImage: `url("${spriteSheetUrl(entry.sprite, member.shiny)}")` }} />
                 ))}
                 {entry?.sprite && (
-                  <span className={encounter.shadow ? 'wild-sprite shadow-aura' : 'wild-sprite'} role="img"
+                  <span className={encounter.shadow ? 'wild-sprite shadow-aura' : 'wild-sprite'} role="img" data-rows={sheetRowsOf(entry.sprite, encounter.shiny)}
                     aria-label={encounter.horde
                       ? `Horda de ${encounter.horde.length} ${encounterName(encounter)}, nível ${Math.min(...encounter.horde.map((member) => member.level))} a ${encounter.level}${hordeShadows(encounter) ? `, ${hordeShadows(encounter)} Shadow` : ''}${hordeShinies(encounter) ? `, ${hordeShinies(encounter)} brilhante${hordeShinies(encounter) > 1 ? 's' : ''}` : ''}`
                       : `${encounterName(encounter)}, nível ${encounter.level}${encounter.shadow ? ', Shadow' : ''}${encounter.shiny ? ', brilhante' : ''}${ivStars(encounter.ivs) >= 1 ? `, ${ivStars(encounter.ivs)} ${ivStars(encounter.ivs) === 1 ? 'estrela' : 'estrelas'}` : ''}`}
@@ -397,8 +400,8 @@ function WildWorld(props: WorldProps) {
 
         {companion && (
           <div ref={companionRef} className="wild-entity">
-            <div className="wild-body wild-body-pokemon" data-rows={sheetRowsOf(companion.sprite)} style={bodyFit(companion.sprite)}>
-              <span className="wild-sprite" role="img" aria-label={`Seu companheiro: ${companion.name}`}
+            <div className="wild-body wild-body-pokemon" style={bodyFit(companion.sprite, companion.shiny, companion.form)}>
+              <span className="wild-sprite" role="img" aria-label={`Seu companheiro: ${companion.name}`} data-rows={sheetRowsOf(companion.sprite, companion.shiny)}
                 style={{ backgroundImage: `url("${spriteSheetUrl(companion.sprite, companion.shiny)}")` }} />
             </div>
           </div>
@@ -606,15 +609,17 @@ export default function WildScreen({ save, game, change }: Props) {
     await new Promise<void>((resolve) => { requestAnimationFrame(() => requestAnimationFrame(() => resolve())); });
     const actor = document.querySelector<HTMLElement>(`[data-wild-id="${CSS.escape(encounter.id)}"]`);
     const you = document.querySelector<HTMLElement>('[data-wild-player] .wild-sprite') ?? document.querySelector<HTMLElement>('[data-wild-player]');
-    const target = actor?.querySelector<HTMLElement>('.wild-sprite')?.getBoundingClientRect();
+    const targetSprite = actor?.querySelector<HTMLElement>('.wild-sprite:not(.wild-echo)');
+    const target = targetSprite?.getBoundingClientRect();
     if (actor && you && target) {
       const mine = you.getBoundingClientRect();
-      const cell = target.width * 1.9;
-      const to = { x: target.left + target.width / 2, y: target.top + target.height * 0.5 };
+      const pose = spriteFit(getPokemon(encounter.species)?.sprite, encounter.shiny, Number(targetSprite?.parentElement?.dataset.facing ?? 0));
+      const cell = mine.width * 2.5;
+      const to = { x: target.left + target.width * pose.centerX, y: target.top + target.height * pose.centerY };
       const from = { x: mine.left + mine.width * 0.6, y: mine.top + mine.height * 0.3 };
       await ballFx.current?.play({
         ball, unit: 'px', cell: `${cell}px`, from, to,
-        ground: { x: to.x, y: target.bottom - cell * 0.16 },
+        ground: { x: to.x, y: target.top + target.height * pose.feet - cell * 0.16 },
         arc: 60 + Math.abs(to.x - from.x) * 0.25, caught: thrown.caught, shakes: thrown.shakes,
         onOpen: () => { actor.dataset.capture = 'absorbed'; },
         onRelease: () => { actor.dataset.capture = 'released'; },
@@ -671,7 +676,7 @@ export default function WildScreen({ save, game, change }: Props) {
           <WildWorld key={wild.id} board={wild} population={population} paused={catching !== null || confirmSearch || teamOpen || fighting !== null || fading} arrows={arrows} onSpawn={spawn} onNear={setNearId} onGate={enterGate} arrival={arrival.current}
             onInteract={startBattle} onCapture={(id) => startCatch(wild.encounters.find((encounter) => encounter.id === id))} trainerUrl={trainer?.url ?? null} trainerRunUrl={trainerRun?.url ?? null}
             companion={buddyEntry && buddySprite ? {
-              uid: buddy.uid, sprite: buddySprite, shiny: buddy.shiny, name: buddy.nickname ?? buddyForm?.displayName ?? buddyEntry.displayName,
+              uid: buddy.uid, sprite: buddySprite, shiny: buddy.shiny, name: buddy.nickname ?? buddyForm?.displayName ?? buddyEntry.displayName, form: buddyForm?.kind,
             } : null} />
 
           <div className="wild-hud wild-hud-top">

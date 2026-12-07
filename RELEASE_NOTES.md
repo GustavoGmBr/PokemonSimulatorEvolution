@@ -1,3 +1,9 @@
+## Pokémon Simulator Evolution 1.15.4
+
+- **Pokémon com tamanhos proporcionais:** Joltik e Dreepy aparecem pequenos, enquanto Onix, Steelix e Wailord ocupam mais espaço nas batalhas, na exploração e nas fichas. A escala considera a altura da espécie e a parte visível do sprite.
+- **Sprites e efeitos melhor alinhados:** os pés acompanham o chão em cada direção, e os golpes e as Poké Bolas miram no corpo do Pokémon, inclusive quando ele é pequeno.
+
+
 ## Pokémon Simulator Evolution 1.15.3
 
 - **Dreepy andava de costas:** a folha de sprites dele tem as linhas em outra ordem (frente, costas, esquerda, direita), então no mapa ele aparecia virado para o lado errado. Agora cada direção usa a linha certa.

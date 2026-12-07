@@ -166,7 +166,7 @@ function BuyTab({ game, entries, money, now, loading, change, setMessage }: {
           return (
             <li key={entry.id} className="market-card" data-grade={gradeOf(entry) ?? undefined} data-sold={!entry.available} data-pinned={entry.favorite}>
               <div className="market-art">
-                {info ? <GameSprite sprite={info.sprite} shiny={entry.shiny} shadow={entry.shadow} label={name} className="market-sprite" /> : <span className="market-sprite" />}
+                {info ? <GameSprite sprite={info.sprite} shiny={entry.shiny} shadow={entry.shadow} label={name} className="market-sprite" proportional /> : <span className="market-sprite" />}
                 {entry.shadow && <span className="market-tag market-tag-shadow"><Ghost aria-hidden="true" /> Shadow</span>}
                 {entry.shiny && <span className="market-tag market-tag-shiny"><Sparkles aria-hidden="true" /> Brilhante</span>}
                 {entry.rare && <span className="market-tag market-tag-lock" title="Pokémon raro"><Crown aria-hidden="true" /> Raro</span>}
@@ -241,7 +241,7 @@ function OrderTab({ game, change, setMessage }: { game: GameState; change: Chang
           const price = orderPrice(game.progress, info.id, quality);
           return (
             <li key={info.id} className="market-card">
-              <div className="market-art"><GameSprite sprite={info.sprite} label={info.displayName} className="market-sprite" /></div>
+              <div className="market-art"><GameSprite sprite={info.sprite} label={info.displayName} className="market-sprite" proportional /></div>
               <div className="market-body">
                 <h3 className="truncate font-bold">{info.displayName}</h3>
                 <div className="market-types">{info.types.map((entryType) => <TypeBadge key={entryType} type={entryType} />)}</div>

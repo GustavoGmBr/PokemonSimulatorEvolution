@@ -1,48 +1,92 @@
-"""Mede o desenho de cada sprite do mapa e calcula o tamanho dele na tela, em tiles, pela altura real da espécie.
+"""Mede as folhas do jogo para ajustar sprites pelo tamanho da espécie.
 
 Uso: python scripts/gerar-escala-sprites.py [pasta recursos/Pokemons]
-Grava apps/web/src/lib/sprite-fit.json: { SPRITE: [tamanho da caixa em tiles, parte do quadro abaixo dos pés] }.
-Precisa de Pillow e da pasta recursos (que não vai no repositório).
+Requer Pillow. Escreve somente metadados em apps/web/src/lib/sprite-fit.json.
 """
 import json
 import math
-import os
 import sys
+from pathlib import Path
 
 from PIL import Image
 
-raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-pasta = sys.argv[1] if len(sys.argv) > 1 else os.path.join(raiz, 'recursos', 'Pokemons')
-catalogo = os.path.join(raiz, 'packages', 'data', 'catalog')
 
-alturas = {}
-for geracao in range(1, 10):
-    for entrada in json.load(open(os.path.join(catalogo, f'pokedex-gen-{geracao}.json'), encoding='utf-8')):
-        alturas[entrada['id']] = entrada['height']
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / 'apps/web'
+LIB = WEB / 'src/lib'
+CATALOG = ROOT / 'packages/data/catalog'
+NORMAL = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'recursos/Pokemons'
+SHINY = NORMAL.with_name('Shinys')
+OPAQUE = [255 if value > 40 else 0 for value in range(256)]
 
-def alvo(altura):
-    """Altura que o desenho deve ter na tela, em tiles: cresce devagar com a altura real (m)."""
-    return min(4.2, max(1.1, 0.9 + 0.8 * math.sqrt(altura)))
 
-saida = {}
-for entrada in json.load(open(os.path.join(catalogo, 'pokedex-index.json'), encoding='utf-8')):
-    nome = entrada['sprite']
-    if nome in saida:
-        continue
-    caminho = os.path.join(pasta, nome + '.png')
-    if not os.path.exists(caminho):
-        continue
-    folha = Image.open(caminho).convert('RGBA')
-    quadro = folha.width // 4
-    caixa = folha.crop((0, 0, quadro, quadro)).getchannel('A').point(lambda v: 255 if v > 40 else 0).getbbox()
-    if not caixa:
-        continue
-    largura = (caixa[2] - caixa[0]) / quadro
-    altura = (caixa[3] - caixa[1]) / quadro
-    ocupa = max(altura, largura * 0.85)
-    lado = min(7.0, max(1.2, alvo(alturas.get(entrada['id'], 1.0)) / ocupa))
-    saida[nome] = [round(lado, 2), round(1 - caixa[3] / quadro, 3)]
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8'))
 
-destino = os.path.join(raiz, 'apps', 'web', 'src', 'lib', 'sprite-fit.json')
-json.dump(saida, open(destino, 'w', encoding='utf-8'), separators=(',', ':'), sort_keys=True)
-print(len(saida), 'sprites em', destino)
+
+def visible_size(height):
+    # Comprime a diferença real para manter os menores reconhecíveis e os gigantes dentro da cena.
+    return min(4.9, max(1.05, 0.72 + 1.1 * math.log2(1 + (height or 1) / 0.38)))
+
+
+def poses(path):
+    if not path.is_file():
+        return None
+    with Image.open(path) as sheet:
+        w, h = sheet.width // 4, sheet.height // 4
+        alpha = sheet.convert('RGBA').getchannel('A').point(OPAQUE)
+        bounds = []
+        for row in range(4):
+            boxes = []
+            for col in range(4):
+                box = alpha.crop((col * w, row * h, (col + 1) * w, (row + 1) * h)).getbbox()
+                if box:
+                    boxes.append(box)
+            if not boxes:
+                bounds.append(None)
+                continue
+            left = min(box[0] for box in boxes)
+            top = min(box[1] for box in boxes)
+            right = max(box[2] for box in boxes)
+            bottom = max(box[3] for box in boxes)
+            bounds.append([round(value, 3) for value in (left / w, top / h, (right - left) / w, (bottom - top) / h)])
+    fallback = next((box for box in bounds if box), None)
+    return [box or fallback for box in bounds] if fallback else None
+
+
+def main():
+    heights = {entry['id']: entry['height'] for gen in range(1, 10) for entry in read(CATALOG / f'pokedex-gen-{gen}.json')}
+    base = read(CATALOG / 'pokedex-index.json')
+    hd = set(read(LIB / 'hd-form-sheets.json'))
+    local_forms = read(LIB / 'form-sprites.json')
+    forms = read(CATALOG / 'training.json')['forms']
+    sizes = {entry['sprite']: visible_size(heights.get(entry['id'])) for entry in base if entry['sprite']}
+    for species, variants in forms.items():
+        for variant in variants:
+            name = local_forms.get(variant['name'])
+            if name:
+                sizes[name] = visible_size(heights.get(int(species)))
+
+    output = {}
+    for name, size in sorted(sizes.items()):
+        folder = WEB / 'public/formas' if name in hd else None
+        a = poses((folder / 'Pokemons' if folder else NORMAL) / f'{name}.png')
+        b = poses((folder / 'Shinys' if folder else SHINY) / f'{name}.png')
+        if not a and not b:
+            continue
+        a = a or b
+        extent = max(max(box[2:]) for box in a + (b or []))
+        output[name] = [round(size, 3), extent, a]
+        if b and b != a:
+            output[name].append(b)
+
+    missing = [entry['sprite'] for entry in base if entry['sprite'] and entry['sprite'] not in output]
+    if missing:
+        raise SystemExit(f'Folhas ausentes: {", ".join(missing)}')
+    rows = [f'  {json.dumps(name)}: {json.dumps(fit, separators=(",", ":"))}' for name, fit in output.items()]
+    (LIB / 'sprite-fit.json').write_text('{\n' + ',\n'.join(rows) + '\n}\n', encoding='utf-8')
+    print(f'{len(output)} folhas medidas.')
+
+
+if __name__ == '__main__':
+    main()

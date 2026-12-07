@@ -1,38 +1,65 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
-import type { ArenaId } from '@pokesim-evolution/data/arenas';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { ArenaId, ArenaSide } from '@pokesim-evolution/data/arenas';
 import { arenaLayout } from '@pokesim-evolution/data/arenas';
 import { ArenaSpot, BattleArena } from './battle-arena';
-import { clearStage, playAnimation, prepareCanvas, type FxAnimation, type FxPlayback } from '@/lib/battle-fx';
+import { clearStage, playAnimation, prepareCanvas, FX_W, FX_H, type FxAnimation, type FxPlayback } from '@/lib/battle-fx';
+import { sheetRow, sheetRowsOf, spriteFit } from '@/lib/sprite-fit';
 
 export type SpriteState = 'idle' | 'fainted' | 'hidden' | 'captured';
 
-function CombatImage({ sheet, art }: { sheet: string; art?: string }) {
-  return <img key={art ?? sheet} src={art ?? sheet} className={art ? 'battle-form-art' : undefined}
-    alt="" draggable={false} onError={(event) => {
-      if (!event.currentTarget.classList.contains('battle-form-art')) return;
-      event.currentTarget.classList.remove('battle-form-art');
-      event.currentTarget.src = sheet;
-    }} />;
+export type CombatSprite = { sheet: string; sprite?: string; shiny?: boolean; art?: string; form?: string };
+
+function BattleSprite({ source, side, state, onActor, pick }: {
+  source: CombatSprite; side: ArenaSide; state: SpriteState;
+  onActor?: (element: HTMLElement | null) => void; pick?: { label: string; onPick?: () => void };
+}) {
+  const [failedArt, setFailedArt] = useState<string>();
+  const art = source.art !== failedArt ? source.art : undefined;
+  const facing = side === 'jogador' ? 2 : 1;
+  const pose = spriteFit(source.sprite, source.shiny, facing, source.form, Boolean(art));
+  const frame = pick ? Math.min(20, pose.frame * 3.3) : pose.frame * Math.min(5.7, 30 / pose.size);
+  const style = {
+    '--sprite-frame': `${frame}cqw`, '--sprite-center': pose.centerX, '--sprite-feet': pose.feet,
+    '--sprite-row': sheetRow(sheetRowsOf(source.sprite, source.shiny), facing),
+  } as CSSProperties;
+  const props = {
+    className: `battle-sprite${pick ? ' battle-horde-sprite' : ''}`, style,
+    'data-side': side, 'data-state': state, 'data-center-x': pose.centerX, 'data-center-y': pose.centerY,
+    'data-facing': side === 'jogador' ? 'direita' : 'esquerda',
+  };
+  const image = (art || source.sheet) && <img key={art ?? source.sheet} src={art ?? source.sheet}
+    className={art ? 'battle-form-art' : undefined} alt="" draggable={false}
+    onError={art ? () => setFailedArt(art) : undefined} />;
+  return (
+    <>
+      {state === 'idle' && <span className="battle-ground-shadow" aria-hidden="true" style={{ width: `${Math.max(2, frame * pose.bounds[2] * .75)}cqw` }} />}
+      {pick ? (
+        <button {...props} type="button" aria-label={`Escolher ${pick.label} como alvo`} tabIndex={state === 'idle' ? 0 : -1} onClick={pick.onPick}>
+          {image}
+        </button>
+      ) : <span {...props} ref={onActor}>{image}</span>}
+    </>
+  );
 }
 
 /** Horda: os adversários fora de destaque, menores e ao redor do que está em destaque. Clicar num deles o escolhe como alvo. */
-export interface HordeSprite { key: string; sheet: string; art?: string; shadow?: boolean; state: SpriteState; label: string; onPick?: () => void }
+export interface HordeSprite extends CombatSprite { key: string; shadow?: boolean; state: SpriteState; label: string; onPick?: () => void }
 /** Deslocamento (fração da arena) de cada acompanhante em relação ao adversário em destaque. */
 const hordeOffsets = [[-0.15, 0.06], [0.1, 0.085], [-0.1, -0.07], [0.13, -0.06]] as const;
 
 export interface FxStageHandle {
   /** Toca a animação de um golpe; `attacker` é quem ataca. Resolve quando termina. */
   play(animation: FxAnimation, attacker: 'jogador' | 'adversario', speed?: number): Promise<void>;
+  /** Centro visível do Pokémon, em porcentagem da arena. */
+  body(side: ArenaSide): { x: number; y: number } | undefined;
   stop(): void;
 }
 
 /** Arena com os dois Pokémon (folhas de sprites) e a camada onde os golpes são desenhados. */
 export const FxStage = forwardRef<FxStageHandle, {
   scene?: ArenaId;
-  playerSheet: string;
-  enemySheet: string;
-  playerArt?: string;
-  enemyArt?: string;
+  playerSprite: CombatSprite;
+  enemySprite: CombatSprite;
   /** Pokémon Shadow: ganham a aura escura. */
   playerShadow?: boolean;
   enemyShadow?: boolean;
@@ -44,45 +71,62 @@ export const FxStage = forwardRef<FxStageHandle, {
   /** Camada por cima de tudo (painéis, bola de captura…); posicione com `position: absolute`. */
   overlay?: ReactNode;
   className?: string;
-}>(function FxStage({ scene, playerSheet, enemySheet, playerArt, enemyArt, playerShadow, enemyShadow, playerState = 'idle', enemyState = 'idle', others, overlay, className }, ref) {
+}>(function FxStage({ scene, playerSprite, enemySprite, playerShadow, enemyShadow, playerState = 'idle', enemyState = 'idle', others, overlay, className }, ref) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const shaker = useRef<HTMLDivElement>(null);
-  const player = useRef<HTMLSpanElement>(null);
-  const enemy = useRef<HTMLSpanElement>(null);
+  const player = useRef<HTMLElement>(null);
+  const enemy = useRef<HTMLElement>(null);
   const current = useRef<FxPlayback | null>(null);
   const seed = useRef(1);
 
   useEffect(() => { if (canvas.current) prepareCanvas(canvas.current); }, []);
   useEffect(() => () => current.current?.cancel(), []);
 
-  useImperativeHandle(ref, () => ({
-    async play(animation, attacker, speed = 1) {
-      if (!canvas.current || !shaker.current) return;
-      current.current?.cancel();
-      seed.current += 1;
-      const playback = playAnimation(
-        { canvas: canvas.current, scene: shaker.current, actors: { jogador: player.current, adversario: enemy.current } },
-        animation, attacker, seed.current * 7919, speed,
-      );
-      current.current = playback;
-      await playback.done;
-    },
-    stop() {
-      current.current?.cancel();
-      if (canvas.current && shaker.current) {
-        clearStage({ canvas: canvas.current, scene: shaker.current, actors: { jogador: player.current, adversario: enemy.current } });
-      }
-    },
-  }), []);
+  useImperativeHandle(ref, () => {
+    const body = (side: ArenaSide) => {
+      const actor = side === 'jogador' ? player.current : enemy.current;
+      const area = shaker.current?.getBoundingClientRect();
+      const box = actor?.getBoundingClientRect();
+      if (!area?.width || !area.height || !box || !actor) return;
+      return {
+        x: (box.left - area.left + box.width * Number(actor.dataset.centerX ?? .5)) / area.width * 100,
+        y: (box.top - area.top + box.height * Number(actor.dataset.centerY ?? .5)) / area.height * 100,
+      };
+    };
+    return {
+      body,
+      async play(animation, attacker, speed = 1) {
+        if (!canvas.current || !shaker.current) return;
+        current.current?.cancel();
+        seed.current += 1;
+        const logicalBody = (side: ArenaSide) => {
+          const point = body(side);
+          return point && { x: point.x * FX_W / 100, y: point.y * FX_H / 100 };
+        };
+        const playback = playAnimation(
+          { canvas: canvas.current, scene: shaker.current, actors: { jogador: player.current, adversario: enemy.current } },
+          animation, attacker, seed.current * 7919, speed, { jogador: logicalBody('jogador'), adversario: logicalBody('adversario') },
+        );
+        current.current = playback;
+        await playback.done;
+      },
+      stop() {
+        current.current?.cancel();
+        if (canvas.current && shaker.current) {
+          clearStage({ canvas: canvas.current, scene: shaker.current, actors: { jogador: player.current, adversario: enemy.current } });
+        }
+      },
+    };
+  }, []);
 
   return (
     <BattleArena scene={scene} className={className}>
       <div className="battle-arena-shaker" ref={shaker}>
         <ArenaSpot side="jogador" shadow={playerShadow && playerState === 'idle'}>
-          <span className="battle-sprite" data-side="jogador" data-facing="direita" data-state={playerState} ref={player}><CombatImage sheet={playerSheet} art={playerArt} /></span>
+          <BattleSprite source={playerSprite} side="jogador" state={playerState} onActor={(element) => { player.current = element; }} />
         </ArenaSpot>
         <ArenaSpot side="adversario" shadow={enemyShadow && enemyState === 'idle'}>
-          <span className="battle-sprite" data-side="adversario" data-facing="esquerda" data-state={enemyState} ref={enemy}><CombatImage sheet={enemySheet} art={enemyArt} /></span>
+          <BattleSprite source={enemySprite} side="adversario" state={enemyState} onActor={(element) => { enemy.current = element; }} />
         </ArenaSpot>
         {others?.map((other, slot) => {
           const [dx, dy] = hordeOffsets[slot % hordeOffsets.length]!;
@@ -90,10 +134,7 @@ export const FxStage = forwardRef<FxStageHandle, {
           return (
             <div key={other.key} className="battle-arena-spot" data-side="adversario" data-facing="esquerda" data-shadow={other.shadow && other.state === 'idle' ? 'true' : undefined}
               style={{ left: `${(spot.x + dx) * 100}%`, top: `${(spot.y + dy) * 100}%`, zIndex: Math.round((spot.y + dy) * 100) }}>
-              <button type="button" className="battle-sprite battle-horde-sprite" data-side="adversario" data-facing="esquerda" data-state={other.state}
-                aria-label={`Escolher ${other.label} como alvo`} tabIndex={other.state === 'idle' ? 0 : -1} onClick={other.onPick}>
-                <CombatImage sheet={other.sheet} art={other.art} />
-              </button>
+              <BattleSprite source={other} side="adversario" state={other.state} pick={other} />
             </div>
           );
         })}

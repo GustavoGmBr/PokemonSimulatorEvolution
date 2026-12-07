@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { typeLabels } from '@pokesim-evolution/data/pokedex';
 import { sheetPath } from '@/lib/form-sheet-path';
+import { portraitFit } from '@/lib/sprite-fit';
 import '@/styles/shadow.css';
 
 const badges = import.meta.glob<string>('../../assets/type-badges/*.png', {
@@ -34,13 +35,15 @@ export function spriteSheetUrl(sprite: string, shiny: boolean) {
 }
 
 // A folha tem 4x4 quadros; o primeiro (canto superior esquerdo) é o Pokémon de frente.
-export function GameSprite({ sprite, shiny = false, shadow = false, label, className = 'dex-pixel-sheet', onMissing }: {
+export function GameSprite({ sprite, shiny = false, shadow = false, label, className = 'dex-pixel-sheet', proportional = false, form, onMissing }: {
   sprite: string;
   shiny?: boolean;
   /** Pokémon Shadow: aura roxa em volta do sprite. */
   shadow?: boolean;
   label?: string;
   className?: string;
+  proportional?: boolean;
+  form?: string;
   onMissing?: () => void;
 }) {
   const url = spriteSheetUrl(sprite, shiny);
@@ -50,7 +53,7 @@ export function GameSprite({ sprite, shiny = false, shadow = false, label, class
   return (
     <span className={shadow ? `${className} shadow-aura` : className} {...accessibility}>
       {failedUrl !== url && (
-        <img src={url} alt="" decoding="async" draggable={false}
+        <img src={url} alt="" decoding="async" draggable={false} style={proportional ? portraitFit(sprite, shiny, form) : undefined}
           onError={() => { setFailedUrl(url); onMissing?.(); }} />
       )}
     </span>
@@ -97,7 +100,7 @@ export function PokemonMedia({ name, id, sprite, shiny }: {
       <figure>
         <div className="dex-media-frame" data-pixel="true">
           {sprite && sheet ? (
-            <GameSprite sprite={sprite} shiny={shiny} label={`Sprite do jogo de ${name}${edition}`}
+            <GameSprite sprite={sprite} shiny={shiny} label={`Sprite do jogo de ${name}${edition}`} proportional
               onMissing={() => setMissingUrl(sheetUrl)} />
           ) : (
             <RemoteImage key={`sprite-${id}-${shiny}`} label={`Sprite PokéAPI de ${name}${edition}`} urls={[

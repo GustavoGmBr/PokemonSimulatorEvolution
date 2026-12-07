@@ -15,7 +15,19 @@
 .wild-entity { position: absolute; top: 0; left: 0; width: 0; height: 0; transition: opacity .4s; }
 .wild-body { position: absolute; left: 0; bottom: 0; transform: translate(-50%, 6%); }
 /* O lado da caixa (--body, em tiles) e o vão sob os pés (--drop) vêm da medida do sprite: tamanho proporcional à espécie. */
-.wild-body-pokemon { width: calc(var(--tile) * var(--body, 2.6)); bottom: calc(var(--tile) * var(--body, 2.6) * var(--drop, 0) * -1); }
+.wild-body-pokemon {
+  --center: var(--center-0, .5);
+  --drop: var(--drop-0, 0);
+  --frame: calc(var(--tile) * var(--body, 2.6));
+  width: var(--frame);
+  bottom: calc(var(--frame) * var(--drop) * -1);
+  transform: translateX(calc(-100% * var(--center)));
+}
+.wild-body-pokemon[data-facing="1"] { --center: var(--center-1); --drop: var(--drop-1); }
+.wild-body-pokemon[data-facing="2"] { --center: var(--center-2); --drop: var(--drop-2); }
+.wild-body-pokemon[data-facing="3"] { --center: var(--center-3); --drop: var(--drop-3); }
+.wild-body-pokemon .wild-tag { top: calc(100% - var(--frame) * var(--drop) - .35rem); left: calc(100% * var(--center)); }
+.wild-body-pokemon .wild-prompt { left: calc(100% * var(--center)); }
 .wild-body-trainer { width: calc(var(--tile) * 1.5); }
 .wild-sprite {
   display: block;

@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Footprints, Ghost, Heart, Sparkles, Zap } from 'lucide-react';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
 import { alertStars, ivStars, starText } from '@/lib/ivs';
 import { battleMoves } from '@pokesim-evolution/data/battle-data';
 import { currentMoves } from '@/lib/battle/moveset';
 import { teamSize, type OwnedPokemon } from '@/lib/pokemon-collection';
-import { GameSprite, spriteSheetUrl } from './pokedex-media';
+import { GameSprite } from './pokedex-media';
 import { battleFormsOf, formOf, localFormSprite, remoteFormSprite } from '@/lib/training';
+import { portraitFit } from '@/lib/sprite-fit';
 import '@/styles/iv.css';
 import '@/styles/pokedex.css';
 import '@/styles/pc.css';
@@ -29,14 +30,17 @@ export function PokemonSprite({ pokemon, className = 'pc-sprite' }: { pokemon: O
   const form = formOf(pokemon);
   const local = form && localFormSprite(form.name);
   const sprite = local ?? getPokemon(pokemon.species)?.sprite;
-  if (form && !local) return <span className={pokemon.shadow ? `${className} shadow-aura` : className}><img key={`${form.spriteId}:${pokemon.shiny}`} className="pokemon-form-preview" src={remoteFormSprite(form.spriteId, pokemon.shiny)} alt=""
-    onError={(event) => { if (sprite && !event.currentTarget.dataset.fallback) {
-      event.currentTarget.dataset.fallback = 'true';
-      event.currentTarget.src = spriteSheetUrl(sprite, pokemon.shiny);
-      event.currentTarget.classList.add('pokemon-form-fallback');
-    } }} /></span>;
+  const proportional = className === 'dex-portrait';
+  const art = form && !local ? remoteFormSprite(form.spriteId, pokemon.shiny) : undefined;
+  const [failedArt, setFailedArt] = useState<string>();
+  if (art && art !== failedArt) return (
+    <span className={pokemon.shadow ? `${className} shadow-aura` : className}>
+      <img key={art} className="pokemon-form-preview" src={art} alt="" style={proportional ? portraitFit(sprite, pokemon.shiny, form?.kind, true) : undefined}
+        onError={() => setFailedArt(art)} />
+    </span>
+  );
   return sprite
-    ? <GameSprite sprite={sprite} shiny={pokemon.shiny} shadow={pokemon.shadow} className={className} />
+    ? <GameSprite sprite={sprite} shiny={pokemon.shiny} shadow={pokemon.shadow} className={className} proportional={proportional} form={form?.kind} />
     : <span className={`${className} pc-sprite-missing`} aria-hidden="true" />;
 }
 
