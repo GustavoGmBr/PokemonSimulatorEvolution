@@ -7,7 +7,7 @@ export const wildMaps = [
   { id: 'caverna', name: 'Caverna e mina', types: ['rock', 'steel', 'ground'], description: 'Túneis escuros com trilhos de carrinho, vigas, cristais e veios de metal.' },
   { id: 'pantano', name: 'Pântano sombrio', types: ['poison', 'ghost', 'dark'], description: 'Água turva, árvores tortas e névoa, com um cemitério e uma capela em ruínas.' },
   { id: 'tecnologico', name: 'Complexo tecnológico', types: ['electric', 'steel', 'psychic'], description: 'Laboratório e usina com postes de energia, painéis e cabos pelo chão.' },
-  { id: 'pico', name: 'Pico nevado', types: ['ice', 'fighting'], description: 'Cume com neve, pinheiros cobertos, caverna de gelo e um dojo ao ar livre.' },
+  { id: 'pico', name: 'Pico nevado', types: ['ice', 'fighting', 'flying'], description: 'Cume com neve, pinheiros cobertos, caverna de gelo e um dojo ao ar livre.' },
   { id: 'santuario', name: 'Santuário místico', types: ['dragon', 'fairy', 'psychic'], description: 'Clareira com cogumelos gigantes que brilham, lago cristalino e um altar de pedra.' },
 ] as const;
 

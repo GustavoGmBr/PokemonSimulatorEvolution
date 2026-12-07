@@ -3,10 +3,12 @@ import { createSave } from './journey-saves';
 import type { GameState } from './game-state';
 import { addPokemon, createPokemon, type OwnedPokemon } from './pokemon-collection';
 import { perfectIvs } from './ivs';
+import { legacyLevelCapOf } from './wild';
 
 export function newGame(badges = 8): GameState {
   const save = createSave({ trainer: 'Teste', starter: 'Bulbasaur', trainerSprite: 'x', gender: 'male' } as never);
-  return { progress: { ...save.progress, badges }, collection: save.collection, wild: null };
+  // Como um save de antes da régua única: o teto de nível que as insígnias já davam fica como piso.
+  return { progress: { ...save.progress, badges, ruler: { floor: legacyLevelCapOf({ badges }) } }, collection: save.collection, wild: null };
 }
 
 /** Acrescenta Pokémon direto no PC e devolve os identificadores. */

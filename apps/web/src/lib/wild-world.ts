@@ -1,10 +1,9 @@
 // Simulação do mapa de selvagens: posições em tiles (48 x 28), andar e correr do jogador, vaivém dos selvagens,
 // colisão entre os personagens e o companheiro seguindo o rastro do jogador. Não toca no DOM nem no React, então dá para testar à parte.
 import type { WildMapId } from '@pokesim-evolution/data/wild-maps';
-import { wildGrid } from '@pokesim-evolution/data/wild-species';
+import { colsOf, gatesOf, gridOf, rowsOf, type Side } from './zones';
 
-export const cols = wildGrid.cols;
-export const rows = wildGrid.rows;
+export { colsOf, rowsOf };
 /** Distância (em tiles) até a qual o jogador consegue interagir com um selvagem. */
 export const interactRange = 1.5;
 export const playerSpeed = 4.2;
@@ -38,14 +37,16 @@ function collides(from: Point, to: Point, radius: number, obstacles: readonly Ob
 export function isWalkable(map: WildMapId, x: number, y: number) {
   const col = Math.floor(x);
   const row = Math.floor(y);
-  return col >= 0 && row >= 0 && col < cols && row < rows && wildGrid.walkable[map][row]?.[col] === '1';
+  const grid = gridOf(map);
+  return col >= 0 && row >= 0 && col < grid.cols && row < grid.rows && grid.walkable[row]?.[col] === '1';
 }
 
 /** Água e lava: o jogador atravessa, mas os Pokémon selvagens não ficam ali. */
 export function isLiquid(map: WildMapId, x: number, y: number) {
   const col = Math.floor(x);
   const row = Math.floor(y);
-  return col >= 0 && row >= 0 && col < cols && row < rows && wildGrid.swim[map][row]?.[col] === '1';
+  const grid = gridOf(map);
+  return col >= 0 && row >= 0 && col < grid.cols && row < grid.rows && grid.swim[row]?.[col] === '1';
 }
 
 /** O jogador pisa em chão firme ou na água/lava (nada o impede de entrar nelas). */
@@ -73,33 +74,60 @@ export function frameColumn(walker: Walker) {
   return walker.moving ? Math.floor(walker.clock) % 4 : 0;
 }
 
+const freeCache = new Map<WildMapId, Point[]>();
 function freeTiles(map: WildMapId) {
+  const cached = freeCache.get(map);
+  if (cached) return cached;
   const tiles: Point[] = [];
+  const { cols, rows } = gridOf(map);
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       if (canStand(map, col + 0.5, row + 0.5)) tiles.push({ x: col + 0.5, y: row + 0.5 });
     }
   }
+  freeCache.set(map, tiles);
   return tiles;
 }
 
-/** Um ponto livre do mapa, de preferência longe de `from`. */
-export function randomSpot(map: WildMapId, random: Random, from?: Point, minDistance = 0, others: readonly Point[] = []): Point {
+/** Um ponto livre do mapa, de preferência entre `minDistance` e `maxDistance` tiles de `from`. */
+export function randomSpot(
+  map: WildMapId, random: Random, from?: Point, minDistance = 0, others: readonly Point[] = [], maxDistance = Infinity,
+): Point {
   const tiles = freeTiles(map);
-  const far = tiles.filter((tile) =>
-    (!from || Math.hypot(tile.x - from.x, tile.y - from.y) >= minDistance) &&
-    others.every((other) => Math.hypot(tile.x - other.x, tile.y - other.y) >= 3));
+  const apart = (tile: Point) => others.every((other) => Math.hypot(tile.x - other.x, tile.y - other.y) >= 3);
+  const ring = (tile: Point) => {
+    if (!from) return true;
+    const distance = Math.hypot(tile.x - from.x, tile.y - from.y);
+    return distance >= minDistance && distance <= maxDistance;
+  };
+  const near = tiles.filter((tile) => ring(tile) && apart(tile));
+  const far = near.length ? near : tiles.filter((tile) => (!from || Math.hypot(tile.x - from.x, tile.y - from.y) >= minDistance) && apart(tile));
   const pool = far.length ? far : tiles;
-  return pool[Math.floor(random() * pool.length)] ?? { x: cols / 2, y: rows / 2 };
+  return pool[Math.floor(random() * pool.length)] ?? { x: colsOf(map) / 2, y: rowsOf(map) / 2 };
 }
 
 /** O ponto livre mais próximo do centro do mapa, onde o jogador começa. */
 export function startSpot(map: WildMapId): Point {
-  const center = { x: cols / 2, y: rows / 2 };
+  const center = { x: colsOf(map) / 2, y: rowsOf(map) / 2 };
   let best = center;
   let bestDistance = Infinity;
   for (const tile of freeTiles(map)) {
     const distance = Math.hypot(tile.x - center.x, tile.y - center.y);
+    if (distance < bestDistance) { best = tile; bestDistance = distance; }
+  }
+  return best;
+}
+
+/** Onde o jogador reaparece ao chegar por um portão: logo dentro da zona, diante do portão do lado `side`. */
+export function arrivalSpot(map: WildMapId, side: Side): Point {
+  const gate = gatesOf(map).find((entry) => entry.side === side);
+  if (!gate) return startSpot(map);
+  const inward: [number, number] = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[side] as [number, number];
+  const target = { x: gate.x + gate.w / 2 + inward[0] * (gate.w / 2 + 2.5), y: gate.y + gate.h / 2 + inward[1] * (gate.h / 2 + 2.5) };
+  let best = target;
+  let bestDistance = Infinity;
+  for (const tile of freeTiles(map)) {
+    const distance = Math.hypot(tile.x - target.x, tile.y - target.y);
     if (distance < bestDistance) { best = tile; bestDistance = distance; }
   }
   return best;

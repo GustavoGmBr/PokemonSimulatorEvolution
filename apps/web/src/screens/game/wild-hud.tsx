@@ -7,7 +7,8 @@ import { applyFieldItem, fieldItemsIn, useFieldItem } from '@/lib/field-items';
 import type { ChangeGame, GameState } from '@/lib/game-state';
 import { isFainted } from '@/lib/pokemon-center';
 import { itemName } from '@/lib/training';
-import type { WildBoard } from '@/lib/wild';
+import { getWildSpecies } from '@pokesim-evolution/data/wild-species';
+import { isRare, type WildBoard } from '@/lib/wild';
 import { GameSprite } from './pokedex-media';
 import { PokemonSprite, pokemonName } from './pokemon-ui';
 
@@ -19,8 +20,8 @@ export function ResidentsPanel({ board, caught }: { board: WildBoard; caught: Re
   const residents = board.residents;
   if (!residents?.length) return null;
   const present = new Set(board.encounters.map((encounter) => encounter.species));
-  const entries = residents.map((id) => ({ id, entry: getPokemon(id), fresh: !caught.has(id) }))
-    .sort((a, b) => Number(b.fresh) - Number(a.fresh) || a.id - b.id);
+  const entries = residents.map((id) => ({ id, entry: getPokemon(id), fresh: !caught.has(id), rare: isRare(getWildSpecies(id) ?? ({ special: false, id } as never)) }))
+    .sort((a, b) => Number(b.fresh) - Number(a.fresh) || Number(b.rare) - Number(a.rare) || a.id - b.id);
   const fresh = entries.filter((resident) => resident.fresh).length;
   return (
     <section className="wild-residents" aria-label="Moradores do mapa">
@@ -32,11 +33,12 @@ export function ResidentsPanel({ board, caught }: { board: WildBoard; caught: Re
       </button>
       {open && (
         <ul className="wild-residents-list">
-          {entries.map(({ id, entry, fresh: isNew }) => (
-            <li key={id} data-new={isNew || undefined} data-present={present.has(id) || undefined}
+          {entries.map(({ id, entry, fresh: isNew, rare }) => (
+            <li key={id} data-new={isNew || undefined} data-rare={rare || undefined} data-present={present.has(id) || undefined}
               title={present.has(id) ? 'Está solto no mapa agora' : 'Ainda vai aparecer ou já foi enfrentado'}>
               {entry?.sprite ? <GameSprite sprite={entry.sprite} className="dex-thumb wild-resident-sprite" /> : <span className="dex-thumb wild-resident-sprite" aria-hidden="true" />}
               <span className="wild-resident-name">{entry?.displayName ?? `Espécie ${id}`}</span>
+              {rare && <b className="wild-resident-rare">RARO</b>}
               {isNew && <b className="wild-resident-new">NOVO</b>}
               {present.has(id) && <i className="wild-resident-dot" aria-label="no mapa agora" role="img" />}
             </li>

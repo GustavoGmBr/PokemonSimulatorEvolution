@@ -4,7 +4,7 @@ import {
   achievementReward, achievements, achievementValue, applyEvent, applyLifetime, boardDone, emptyMissionState, generateBoard, goalDone,
   tierEnd, tierPeriod, tiers, type Board, type Derived, type MissionEvent, type MissionKind, type MissionState, type Profile, type Reward, type Tier,
 } from './mission-goals';
-import { completedGenerations, spawnableSpecies, unlockedRegions, wildBadges } from './wild';
+import { completedGenerations, rulerStepOf, spawnableSpecies, unlockedRegions, wildBadges } from './wild';
 import { hordeCharm } from './horde';
 import { towerUnlocked } from './tower-unlock';
 import { ivStars } from './ivs';
@@ -22,7 +22,7 @@ export function profileOf(game: GameState): Profile {
     progress: badges + completedGenerations(progress),
     charm: (progress.bag[hordeCharm] ?? 0) > 0,
     tower: towerUnlocked(progress),
-    pool: spawnableSpecies(badges, unlockedRegions(progress)).map(({ id, types, region }) => ({ id, types, region })),
+    pool: spawnableSpecies(rulerStepOf(progress), unlockedRegions(progress)).map(({ id, types, region }) => ({ id, types, region })),
   };
 }
 

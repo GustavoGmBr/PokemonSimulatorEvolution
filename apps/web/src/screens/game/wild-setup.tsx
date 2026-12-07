@@ -3,13 +3,18 @@ import { getWildMap, wildMaps, type WildMapId } from '@pokesim-evolution/data/wi
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { chanceOfStars, canChooseMap, clampLevels, minWildLevel, residentsRange, newSpeciesWeight, shadowChance, shinyChance, availableMaps, allRegions, mixedRegion,
-  type Standing, type WildBoard, type WildPopulation, type WildSettings } from '@/lib/wild';
+  rulerSteps, type Standing, type WildBoard, type WildPopulation, type WildSettings } from '@/lib/wild';
 import { hordeCharmPrice, type HordeOdds } from '@/lib/horde';
 import { useExploreKeys } from '@/lib/controls';
 import { gameActions, shortcutLabel } from './game-navigation';
 import { TypeBadge } from './pokedex-media';
+import { zoneArtUrl, zoneThumbUrl } from '@/lib/zone-art';
 
-export const mapImageUrl = (map: string) => `${import.meta.env.BASE_URL}recursos/Mapas/${map}.png`;
+export const mapThumbUrl = (map: string) =>
+  zoneThumbUrl(map as WildMapId) ?? `${import.meta.env.BASE_URL}recursos/Mapas/${map}.png`;
+
+export const mapImageUrl = (map: string) =>
+  zoneArtUrl(map as WildMapId) ?? `${import.meta.env.BASE_URL}recursos/Mapas/${map}.png`;
 const number = new Intl.NumberFormat('pt-BR');
 /** "1 em 4.096" a partir de uma probabilidade. */
 const oneIn = (probability: number) => `1 em ${number.format(Math.round(1 / probability))}`;
@@ -69,8 +74,8 @@ export type SetupProps = {
 /** A tela de procura: faixa de nível e bioma, o que esperar do mapa (moradores, chances) e o seu progresso. */
 export function WildSetup({ standing, population, dex, horde, shiny, shadow, teamLevel, settings, onChange, board, boardCount, onSearch, onResume, message }: SetupProps) {
   const explore = useExploreKeys();
-  const { badges, cap } = standing;
-  const maps = availableMaps(mixedRegion, badges, allRegions);
+  const { badges, cap, step } = standing;
+  const maps = availableMaps(mixedRegion, step, allRegions);
   const mayChoose = canChooseMap(standing);
   const resumeMap = board ? getWildMap(board.map) : null;
   const dexShare = Math.round((dex.caught / dex.total) * 100);
@@ -124,7 +129,7 @@ export function WildSetup({ standing, population, dex, horde, shiny, shadow, tea
                     <button key={entry.id} type="button" role="radio" aria-checked={settings.map === entry.id} disabled={disabled}
                       className="wild-choice wild-map-choice" title={entry.description}
                       onClick={() => onChange({ ...settings, map: entry.id as WildMapId })}>
-                      <span className="wild-map-thumb" aria-hidden="true" style={{ backgroundImage: `url("${mapImageUrl(entry.id)}")` }} />
+                      <span className="wild-map-thumb" aria-hidden="true" style={{ backgroundImage: `url("${mapThumbUrl(entry.id)}")` }} />
                       <strong>{!mayChoose && <Lock aria-hidden="true" />}{entry.name}</strong>
                       <span className="flex gap-1">{entry.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
                       {mayChoose && !available && <span>Sem Pokémon ainda</span>}
@@ -178,10 +183,11 @@ export function WildSetup({ standing, population, dex, horde, shiny, shadow, tea
             <section className="game-panel" aria-labelledby="wild-progress-title">
               <h3 id="wild-progress-title" className="game-section-title">Seu progresso</h3>
               <div className="wild-tiles">
-                {teamLevel === undefined && <Tile label="Nível máximo liberado" note="sobe com ginásios, Elite dos 4 e campeões">{cap}</Tile>}
-                <Tile label="Pokémon por mapa" note={`${population.min === population.max ? population.max : `${population.min}–${population.max}`} ao mesmo tempo · sobe com ginásios, Elite dos 4 e campeões`}>
+                {teamLevel === undefined && <Tile label="Nível máximo liberado" note="sobe a cada passo da régua de progresso">{cap}</Tile>}
+                <Tile label="Pokémon por mapa" note={`${population.min === population.max ? population.max : `${population.min}–${population.max}`} ao mesmo tempo · sobe a cada passo da régua`}>
                   {population.total}
                 </Tile>
+                <Tile label="Régua de progresso" note="4 passos por região: ginásios, Elite dos 4 e campeão">{step}/{rulerSteps}</Tile>
                 <Tile label="Insígnias">{Math.min(badges, 8)}/8</Tile>
               </div>
             </section>

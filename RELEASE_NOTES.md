@@ -1,3 +1,31 @@
+## Pokémon Simulator Evolution 1.15.0
+
+- **Os 9 mapas de selvagens foram refeitos:** cada bioma agora tem o dobro do tamanho em cada lado (96 × 56 tiles) e arte nova em pixel art, com cores, obstáculos e construção próprios: campo com celeiro, floresta com cabana, praia com palmeiras e píer, vulcão com lava, caverna com entrada de mina, pântano com cemitério e capela em ruínas, complexo tecnológico com laboratório, pico nevado com dojo e santuário com cogumelos gigantes.
+
+- **Portões que levam à zona vizinha:** cada lado de um mapa que tem vizinho no desenho do mundo (3 × 3) ganha um portão, com pilares e setas no chão. Ao pisar nele a tela escurece rapidinho e você aparece diante do portão oposto da zona ao lado, com o companheiro.
+
+- **Cada zona guarda o seu estado:** moradores, quem está solto e o que já foi enfrentado ficam salvos por zona, junto com a zona atual e as visitadas. Ao voltar, a zona está como você deixou. Saves antigos continuam abrindo normalmente.
+
+- **Zona concluída:** ao enfrentar todos os Pokémon de uma zona aparece o aviso **Zona concluída!** com o botão **Renovar a zona**, que sorteia novos moradores; você também pode seguir por um dos portões.
+
+- **Mais formas iniciais:** na escolha dos moradores, as primeiras formas pesam mais que as evoluídas. Conforme você avança na régua, as evoluções ganham peso (a segunda forma vai de metade a 80%, e a terceira entra com 30% até 60%).
+
+- **Raros só depois dos ginásios:** lendários, místicos, Ultra Beasts e paradoxos de uma região só passam a morar nos mapas depois de vencer todos os ginásios dessa região. Mesmo liberados, são raros: pesam um décimo na escolha dos moradores.
+
+- **Pico nevado ganhou o tipo voador**, para ter mais espécies (era o mapa com menos) e tirar Pidgey e companhia só da Campina. Mapas já abertos não mudam.
+
+- **Menu de Zonas e teleporte:** o botão **Zonas** mostra o desenho 3 × 3 do mundo. Dá para teleportar para qualquer zona já visitada (as outras aparecem como "???" até você chegar a elas andando) e ver quantos moradores novos cada uma tem. Ali também fica o botão **Renovar esta zona**, para sortear moradores novos antes de esvaziar a zona.
+
+- **Régua única de progresso:** o avanço agora é um só, de 0 a 36 passos (4 por região: ginásios 1–4, ginásios 5–8, Elite dos 4 e campeão). Ele controla o **nível máximo** (de 10 a 100), quantos Pokémon ficam **soltos** e o **total por mapa** (de 3–4 e 8 até 15 e 30), e vale para todas as zonas. As evoluções também seguem a régua: só primeiras formas até o passo 1, a segunda forma a partir do 2 e todas a partir do 6. A tela de Selvagens mostra o seu passo.
+
+- **O teto de nível vale para tudo:** treino, balas, batalhas, Expedições e selvagens usam o mesmo nível máximo. Quem já tinha um teto ou população maiores (por exemplo, com Kanto zerado) **não perde nada**: o jogo guarda o que o save já tinha como piso, e a régua só soma por cima.
+
+- **Raros destacados:** lendários, místicos, Ultra Beasts e paradoxos que moram no mapa ganham a etiqueta **RARO** na lista de moradores.
+
+- **Minimapa:** um mapinha no canto mostra a zona inteira, os portões, você (amarelo) e os Pokémon soltos (vermelho).
+
+- **Selvagens nascem perto de você:** nos mapas maiores os Pokémon passam a aparecer até uns 16 tiles de distância, para sempre haver algo à vista.
+
 ## Pokémon Simulator Evolution 1.14.0
 
 - **Selvagens com um mapa só, de todas as gerações:** acabou a escolha de região. Em qualquer mapa nascem Pokémon de Kanto a Paldea, e os ginásios, a Elite dos 4 e os campeões continuam liberando o nível máximo, os Pokémon soltos e o total no mapa. As evoluções seguem liberadas pelas insígnias.

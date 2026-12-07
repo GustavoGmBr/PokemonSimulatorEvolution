@@ -1,5 +1,6 @@
 import { defaultTrainerSprite, getTrainerSprite, isTrainerGender, type TrainerGender } from './trainer-sprites';
-import { readWild, type WildBoard } from './wild';
+import { legacyLevelCapOf, legacyPopulationOf, readWild, type WildBoard } from './wild';
+import { readWorld, type WorldState } from './world';
 import { newCollection, pokedexTotal, readCollection, type Collection } from './pokemon-collection';
 import { readMarket, type MarketStock } from './market';
 import { CHIP_VALUE, legacyChips } from './casino-conversion.ts';
@@ -68,6 +69,10 @@ export type JourneyProgress = {
   missions?: MissionState;
   lineups?: { id: string; name: string; uids: string[] }[];
   research?: Research;
+  /** Zonas de selvagens já visitadas e como foram deixadas (a zona atual fica em `wild`). */
+  world?: WorldState;
+  /** Piso do teto de nível: o que o save já tinha antes da régua única (nunca diminui o que o jogador conquistou). */
+  ruler?: { floor: number; crowd?: { min: number; max: number; total: number } };
 };
 export type ImportedJourney = JourneyDraft & { progress?: JourneyProgress; collection?: Collection; wild?: WildBoard | null; mode?: GameMode };
 export type JourneySave = JourneyDraft & { id: string; progress: JourneyProgress; collection: Collection; wild: WildBoard | null };
@@ -91,6 +96,7 @@ export function newProgress(starter: Starter, createdAt: string | null = new Dat
     stats: { wins: 0, losses: 0, captures: 1, shinies: 0, trainersDefeated: 0, tournamentTitles: 0 },
     market: null,
     challenges: { defeated: [], tournament: null, bosses: null },
+    ruler: { floor: 0 },
   };
 }
 
@@ -149,6 +155,18 @@ function readProgress(value: unknown, starter: Starter): JourneyProgress {
   const tower = readTower(value.tower);
   const expedition = readExpedition(value.expedition);
   const research = readResearch(value.research, isRecord(value.expedition) ? value.expedition.research : undefined);
+  const world = readWorld(value.world);
+  // Saves de antes da régua única guardam o teto que já tinham como piso (uma única vez).
+  const legacyFloor = legacyLevelCapOf({
+    badges: Math.min(readCount(value.badges, base.badges), totalBadges), cycle: Math.min(readCount(value.cycle, 0), 999),
+    challenges: readChallengeProgress(value.challenges),
+  });
+  const saved = isRecord(value.ruler) && typeof value.ruler.floor === 'number' && value.ruler.floor >= 0 ? value.ruler : null;
+  const crowdOf = (entry: unknown) => isRecord(entry) && [entry.min, entry.max, entry.total].every((count) => typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 && count <= 99)
+    ? { min: entry.min as number, max: entry.max as number, total: entry.total as number } : undefined;
+  const ruler = saved
+    ? { floor: Math.min(100, Math.round(saved.floor as number)), ...(crowdOf(saved.crowd) ? { crowd: crowdOf(saved.crowd)! } : {}) }
+    : { floor: legacyFloor, crowd: legacyPopulationOf({ cycle: Math.min(readCount(value.cycle, 0), 999), challenges: readChallengeProgress(value.challenges) }) };
 
   return {
     mode: value.mode === 'permadeath' ? 'permadeath' : 'normal',
@@ -160,6 +178,8 @@ function readProgress(value: unknown, starter: Starter): JourneyProgress {
     ...(expedition ? { expedition } : {}),
     // As pesquisas saíram das Expedições: as compradas antes continuam valendo.
     ...(research ? { research } : {}),
+    ...(world ? { world } : {}),
+    ruler,
     bag: readBag(value.bag),
     badges: Math.min(readCount(value.badges, base.badges), totalBadges),
     caughtSpecies: species,

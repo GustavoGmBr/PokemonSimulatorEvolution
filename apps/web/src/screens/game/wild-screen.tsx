@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { ArrowUp, Crosshair, Footprints, Ghost, HeartPulse, Search, Settings2, Sparkles, Star, Swords, Users, X } from 'lucide-react';
+import { ArrowUp, Crosshair, Footprints, Ghost, HeartPulse, Map as MapIcon, Search, Settings2, Sparkles, Star, Swords, Users, X } from 'lucide-react';
 import { getWildMap } from '@pokesim-evolution/data/wild-maps';
 import { wildSpecies } from '@pokesim-evolution/data/wild-species';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
@@ -19,11 +19,14 @@ import {
 import { exploreActionFor, getExploreKeys, useExploreKeys } from '@/lib/controls';
 import { gameActions, shortcutLabel } from './game-navigation';
 import {
-  bodyRadius, cols, companionGap, followTrail, frameColumn, interactRange, movePlayer, nearestWithin, newTrail,
-  newWalker, newWanderer, pushTrail, randomSpot, rows, startSpot, stepWanderer, type Obstacle, type Walker, type Wanderer,
+  bodyRadius, colsOf, companionGap, followTrail, frameColumn, interactRange, movePlayer, nearestWithin, newTrail,
+  arrivalSpot, newWalker, newWanderer, pushTrail, randomSpot, rowsOf, startSpot, stepWanderer, type Obstacle, type Walker, type Wanderer,
 } from '@/lib/wild-world';
 import { spriteSheetUrl, TypeBadge } from './pokedex-media';
 import { mapImageUrl, WildSetup } from './wild-setup';
+import { gateAt, gatesOf, neighborOf, oppositeSide, type Gate, type Side } from '@/lib/zones';
+import { adoptBoard, enterZone, renewZone, teleportTo } from '@/lib/world';
+import { WildZonesDialog } from './wild-zones';
 import { ResidentsPanel, TeamDock } from './wild-hud';
 import { BallFx, type BallFxHandle } from './ball-fx';
 // A batalha carrega junto com os dados de golpes e espécies só quando a primeira luta começa.
@@ -87,6 +90,10 @@ type WorldProps = {
   /** Setas do HUD que apontam para os Pokémon especiais fora da tela (preenchidas pelo simulador). */
   arrows: MutableRefObject<Map<string, HTMLElement>>;
   onSpawn: () => void;
+  /** O jogador pisou num portão. */
+  onGate: (gate: Gate) => void;
+  /** Por qual portão a zona foi alcançada (o jogador reaparece diante dele); sem isso, começa no centro. */
+  arrival: Side | null;
   onNear: (id: string | null) => void;
   /** E / Enter: enfrentar o Pokémon que está perto. */
   onInteract: (id: string) => void;
@@ -95,12 +102,16 @@ type WorldProps = {
 };
 
 /** O cenário em tempo real: o jogador, o companheiro e os selvagens andando pelo mapa. */
+/** Nos mapas grandes os selvagens nascem perto do jogador (até este raio, em tiles), para sempre haver algo à vista. */
+const spawnRadius = 16;
+
 function WildWorld(props: WorldProps) {
   const { board } = props;
   const explore = useExploreKeys();
   const viewRef = useRef<HTMLDivElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
+  const miniRef = useRef<HTMLDivElement>(null);
   const companionRef = useRef<HTMLDivElement>(null);
   const actorEls = useRef(new Map<string, HTMLDivElement>());
   const latest = useRef(props);
@@ -113,7 +124,7 @@ function WildWorld(props: WorldProps) {
     const random = Math.random;
 
     if (latest.current.trainerRunUrl) new Image().src = latest.current.trainerRunUrl;
-    const start = startSpot(map);
+    const start = latest.current.arrival ? arrivalSpot(map, latest.current.arrival) : startSpot(map);
     const player: Walker = newWalker(start);
     const companion: Walker = newWalker(start);
     const trail = newTrail(start);
@@ -125,6 +136,8 @@ function WildWorld(props: WorldProps) {
     let viewWidth = 1;
     let viewHeight = 1;
     let near: string | null = null;
+    let lastGate: string | null = null;
+    const miniDots = new Map<string, HTMLElement>();
     let spawnTimer = 0.6;
     let frameId = 0;
     let last = performance.now();
@@ -134,8 +147,8 @@ function WildWorld(props: WorldProps) {
       viewHeight = view.clientHeight || 1;
       // O mapa é maior que a tela: cada tile tem um tamanho fixo em relação a ela e a câmera segue o jogador.
       tile = Math.max(viewWidth / visibleColumns, viewHeight / visibleRows);
-      world.style.width = `${tile * cols}px`;
-      world.style.height = `${tile * rows}px`;
+      world.style.width = `${tile * colsOf(map)}px`;
+      world.style.height = `${tile * rowsOf(map)}px`;
       world.style.setProperty('--tile', `${tile}px`);
     }
     const observer = new ResizeObserver(resize);
@@ -159,7 +172,7 @@ function WildWorld(props: WorldProps) {
       // Selvagens novos entram no mapa longe do jogador; os que saíram do save somem.
       for (const encounter of current.encounters) {
         if (!actors.has(encounter.id)) {
-          actors.set(encounter.id, newWanderer(randomSpot(map, random, player, 8, [...actors.values()]), random));
+          actors.set(encounter.id, newWanderer(randomSpot(map, random, player, 7, [...actors.values()], spawnRadius), random));
         }
       }
       for (const id of actors.keys()) if (!current.encounters.some((encounter) => encounter.id === id)) actors.delete(id);
@@ -170,6 +183,11 @@ function WildWorld(props: WorldProps) {
           x: (pressed.has('right') ? 1 : 0) - (pressed.has('left') ? 1 : 0),
           y: (pressed.has('down') ? 1 : 0) - (pressed.has('up') ? 1 : 0),
         }, dt, wildBodies, running);
+        const gate = gateAt(map, player.x, player.y);
+        if ((gate?.side ?? null) !== lastGate) {
+          lastGate = gate?.side ?? null;
+          if (gate) latest.current.onGate(gate);
+        }
         pushTrail(trail, player);
         const behind = followTrail(trail, companionGap);
         const dx = behind.x - companion.x;
@@ -226,11 +244,33 @@ function WildWorld(props: WorldProps) {
       place(companionRef.current, companion);
 
       // Câmera: acompanha o jogador sem sair dos limites do mapa.
-      const worldWidth = tile * cols;
-      const worldHeight = tile * rows;
+      const worldWidth = tile * colsOf(map);
+      const worldHeight = tile * rowsOf(map);
       const cameraX = Math.min(Math.max(player.x * tile - viewWidth / 2, 0), Math.max(0, worldWidth - viewWidth));
       const cameraY = Math.min(Math.max(player.y * tile - viewHeight / 2, 0), Math.max(0, worldHeight - viewHeight));
       world.style.transform = `translate3d(${-cameraX}px, ${-cameraY}px, 0)`;
+
+      // Minimapa: bolinha do jogador e dos selvagens.
+      const mini = miniRef.current;
+      if (mini) {
+        const dot = (key: string, x: number, y: number, kind: string) => {
+          let element = miniDots.get(key);
+          if (!element) {
+            element = document.createElement('i');
+            element.className = 'wild-mini-dot';
+            element.dataset.kind = kind;
+            mini.appendChild(element);
+            miniDots.set(key, element);
+          }
+          element.style.left = `${(x / colsOf(map)) * 100}%`;
+          element.style.top = `${(y / rowsOf(map)) * 100}%`;
+        };
+        dot('player', player.x, player.y, 'player');
+        for (const [id, actor] of actors) dot(id, actor.x, actor.y, 'wild');
+        for (const [key, element] of miniDots) {
+          if (key !== 'player' && !actors.has(key)) { element.remove(); miniDots.delete(key); }
+        }
+      }
 
       // Setas dos especiais: só aparecem quando o Pokémon está fora da tela e apontam para ele.
       for (const [id, arrow] of latest.current.arrows.current) {
@@ -306,6 +346,14 @@ function WildWorld(props: WorldProps) {
   const { trainerUrl, companion } = props;
   return (
     <div ref={viewRef} className="wild-view">
+      <div ref={miniRef} className="wild-minimap" aria-hidden="true" style={{ aspectRatio: `${colsOf(board.map)} / ${rowsOf(board.map)}`, backgroundImage: `url("${mapImageUrl(board.map)}")` }}>
+        {gatesOf(board.map).map((gate) => (
+          <b key={gate.side} className="wild-mini-gate" style={{
+            left: `${(gate.x / colsOf(board.map)) * 100}%`, top: `${(gate.y / rowsOf(board.map)) * 100}%`,
+            width: `${(gate.w / colsOf(board.map)) * 100}%`, height: `${(gate.h / rowsOf(board.map)) * 100}%`,
+          }} />
+        ))}
+      </div>
       <div ref={worldRef} className="wild-world">
         <img className="wild-map" src={mapImageUrl(board.map)} alt={`Mapa: ${getWildMap(board.map).name}`} draggable={false} />
 
@@ -389,6 +437,32 @@ export default function WildScreen({ save, game, change }: Props) {
   const ballFx = useRef<BallFxHandle>(null);
   const [nearId, setNearId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [fading, setFading] = useState(false);
+  const [zonesOpen, setZonesOpen] = useState(false);
+  const arrival = useRef<Side | null>(null);
+  /** Pisar num portão: a tela escurece um instante, a zona atual fica guardada e a vizinha abre com o jogador diante do portão oposto. */
+  const enterGate = (gate: Gate) => {
+    const next = wild ? neighborOf(wild.map, gate.side) : null;
+    if (!next) { setMessage('Este caminho está fechado.'); return; }
+    setFading(true);
+    timers.current.push(window.setTimeout(() => {
+      let error: string | null = null;
+      const failure = change((state) => {
+        const result = enterZone(state, next);
+        if (typeof result === 'string') error = result;
+        return result;
+      });
+      if (failure ?? error) {
+        setMessage(failure ?? error);
+      } else {
+        arrival.current = oppositeSide[gate.side];
+        announced.current = new Set();
+        setAlerts([]);
+        setMessage(null);
+      }
+      setFading(false);
+    }, 220));
+  };
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [confirmSearch, setConfirmSearch] = useState(false);
   const announced = useRef(new Set<string>());
@@ -454,10 +528,11 @@ export default function WildScreen({ save, game, change }: Props) {
         error = board;
         return board;
       }
-      return { ...state, wild: board };
+      return adoptBoard(state, board);
     });
     setMessage(failure ?? error);
     if (!failure) {
+      arrival.current = null;
       announced.current = new Set();
       setAlerts([]);
       setView('map');
@@ -468,6 +543,25 @@ export default function WildScreen({ save, game, change }: Props) {
   function searchAgain() {
     if (wild) setSettings(settingsOf(wild, standing));
     startSearch();
+  }
+
+  /** Renova a zona atual (mesmo bioma e níveis, moradores novos). */
+  function renewCurrent() {
+    const failure = change((state) => renewZone(state));
+    setMessage(failure);
+    if (!failure) { arrival.current = null; announced.current = new Set(); setAlerts([]); }
+  }
+
+  /** Teleporte para uma zona já visitada: o jogador aparece no ponto de partida dela. */
+  function teleport(to: Parameters<typeof teleportTo>[1]) {
+    let error: string | null = null;
+    const failure = change((state) => {
+      const result = teleportTo(state, to);
+      if (typeof result === 'string') error = result;
+      return result;
+    });
+    setMessage(failure ?? error);
+    if (!(failure ?? error)) { arrival.current = null; announced.current = new Set(); setAlerts([]); setZonesOpen(false); }
   }
 
   function openConfig() {
@@ -573,7 +667,7 @@ export default function WildScreen({ save, game, change }: Props) {
     <div className="wild-stage" data-view={showingMap ? 'map' : 'config'}>
       {showingMap && wild && map ? (
         <>
-          <WildWorld key={wild.id} board={wild} population={population} paused={catching !== null || confirmSearch || teamOpen || fighting !== null} arrows={arrows} onSpawn={spawn} onNear={setNearId}
+          <WildWorld key={wild.id} board={wild} population={population} paused={catching !== null || confirmSearch || teamOpen || fighting !== null || fading} arrows={arrows} onSpawn={spawn} onNear={setNearId} onGate={enterGate} arrival={arrival.current}
             onInteract={startBattle} onCapture={(id) => startCatch(wild.encounters.find((encounter) => encounter.id === id))} trainerUrl={trainer?.url ?? null} trainerRunUrl={trainerRun?.url ?? null}
             companion={buddyEntry && buddySprite ? {
               uid: buddy.uid, sprite: buddySprite, shiny: buddy.shiny, name: buddy.nickname ?? buddyForm?.displayName ?? buddyEntry.displayName,
@@ -619,6 +713,7 @@ export default function WildScreen({ save, game, change }: Props) {
               <Button variant="secondary" onClick={openConfig} aria-keyshortcuts="Control+Backspace Meta+Backspace">
                 <Settings2 aria-hidden="true" /> Configuração <kbd className="game-key">{backLabel}</kbd>
               </Button>
+              <Button variant="secondary" onClick={() => setZonesOpen(true)}><MapIcon aria-hidden="true" /> Zonas</Button>
               <Button variant="secondary" onClick={searchAgain}><Search aria-hidden="true" /> Procurar outro mapa</Button>
             </div>
           </div>
@@ -659,12 +754,14 @@ export default function WildScreen({ save, game, change }: Props) {
             </div>
           </div>
 
+          <div className="wild-fade" data-on={fading} aria-hidden="true" />
+
           {cleared && (
             <div className="wild-overlay" role="status">
               <div className="wild-card">
-                <h2>Mapa concluído!</h2>
-                <p>Todos os Pokémon deste mapa foram enfrentados. Procure outro mapa com a mesma configuração ou volte para ajustá-la.</p>
-                <Button onClick={searchAgain}><Search aria-hidden="true" /> Procurar outro mapa</Button>
+                <h2>Zona concluída!</h2>
+                <p>Todos os Pokémon desta zona foram enfrentados. Renove a zona para ela ganhar novos moradores, ou siga por um dos portões.</p>
+                <Button onClick={renewCurrent}><Search aria-hidden="true" /> Renovar a zona</Button>
                 <Button variant="outline" onClick={openConfig}><Settings2 aria-hidden="true" /> Configuração <kbd className="game-key">{backLabel}</kbd></Button>
               </div>
             </div>
@@ -701,6 +798,9 @@ export default function WildScreen({ save, game, change }: Props) {
           <WildTeamDialog game={game} change={change} open={teamOpen} onOpenChange={setTeamOpen} />
         </Suspense>
       )}
+
+      <WildZonesDialog game={game} open={zonesOpen} onOpenChange={setZonesOpen} onTeleport={teleport} specials={specials.length}
+        onRenew={() => { renewCurrent(); setZonesOpen(false); }} />
 
       <Dialog open={confirmSearch} onOpenChange={setConfirmSearch}>
         <DialogContent className="sm:max-w-sm">

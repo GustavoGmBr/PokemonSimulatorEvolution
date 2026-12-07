@@ -39,19 +39,23 @@ export function regionStage(progress: CompletionProgress, region: number): 0 | 1
 export const mixedUnlocked = (progress: CompletionProgress) => completedGenerations(progress) === challenges.regions.length;
 
 /**
- * Pokémon no mapa de uma região, conforme o avanço nela: `min`–`max` soltos ao mesmo tempo (sorteado a cada mapa) e `total` no mapa.
- * Começo 3–4 e 8; ginásios 4–6 e 12; Elite 6–8 e 15; campeão 10 e 20. O mapa misto tem 15 soltos e 30 no total.
+ * População de antes da régua única (a etapa mais avançada em qualquer região; o mapa cheio com todas completas).
+ * Hoje só serve para guardar o piso dos saves antigos.
  */
-const populationStages = [
+const legacyStages = [
   { min: 3, max: 4, total: 8 }, { min: 4, max: 6, total: 12 }, { min: 6, max: 8, total: 15 }, { min: 10, max: 10, total: 20 },
 ] as const;
-const mixedPopulation = { min: 15, max: 15, total: 30 };
+export function legacyPopulationOf(progress: CompletionProgress) {
+  if (mixedUnlocked(progress)) return { min: 15, max: 15, total: 30 };
+  return legacyStages[Math.max(...challenges.regions.map((_, index) => regionStage(progress, index + 1)))]!;
+}
 
-/** O mapa é um só, com todas as gerações: vale a etapa mais avançada em qualquer região (e, com todas completas, o mapa cheio). */
-export function wildPopulation(progress: CompletionProgress) {
-  if (mixedUnlocked(progress)) return { ...mixedPopulation, capacity: mixedPopulation.max };
-  const stage = populationStages[Math.max(...challenges.regions.map((_, index) => regionStage(progress, index + 1)))]!;
-  return { ...stage, capacity: stage.max };
+/** O mapa é um só, com todas as gerações: a população cresce com o passo da régua única (e nunca fica abaixo do piso do save). */
+export function wildPopulation(progress: CapProgress) {
+  const ruler = rulerPopulation(rulerStepOf(progress));
+  const floor = progress.ruler?.crowd;
+  const max = Math.max(ruler.max, floor?.max ?? 0);
+  return { min: Math.max(ruler.min, floor?.min ?? 0), max, total: Math.max(ruler.total, floor?.total ?? 0), capacity: max };
 }
 
 /** `capacity` é o máximo de soltos ao mesmo tempo; o mapa sorteia um valor entre `min` e `max`. */
@@ -193,10 +197,11 @@ export function levelCap(badges: number) {
 }
 
 /**
- * Nível máximo liberado de um save: as insígnias liberam até o nível do último líder; depois, cada membro da Elite dos 4 de
+ * Teto de nível de antes da régua única (só Kanto). Hoje só serve para guardar o piso dos saves antigos.
+ * Era: as insígnias liberam até o nível do último líder; depois, cada membro da Elite dos 4 de
  * Kanto vencido libera o nível dele (65, 70, 80, 90) e o campeão libera o máximo. No Novo Jogo+ não há limite.
  */
-export function levelCapOf(progress: { badges: number; cycle?: number; challenges?: { defeated: readonly string[] } }) {
+export function legacyLevelCapOf(progress: { badges: number; cycle?: number; challenges?: { defeated: readonly string[] } }) {
   const base = levelCap(wildBadges(progress));
   const defeated = progress.challenges?.defeated ?? [];
   if (base >= MAX_WILD_LEVEL || defeated.includes(kantoCircuit.champion.slug)) return MAX_WILD_LEVEL;
@@ -205,7 +210,7 @@ export function levelCapOf(progress: { badges: number; cycle?: number; challenge
   return Math.min(MAX_WILD_LEVEL, Math.max(base, ...reached));
 }
 
-type CapProgress = Parameters<typeof levelCapOf>[0];
+type CapProgress = { badges: number; cycle?: number; challenges?: { defeated: readonly string[] }; ruler?: { floor: number; crowd?: { min: number; max: number; total: number } } };
 
 /** Insígnias conquistadas em uma região (nas que têm dois circuitos, vale o mais avançado). Em Kanto, as do cartão. */
 export function regionBadges(progress: CapProgress, region: number) {
@@ -216,37 +221,70 @@ export function regionBadges(progress: CapProgress, region: number) {
   return Math.min(gymLevelCaps.length, Math.max(0, ...gyms));
 }
 
-/**
- * Nível máximo dos selvagens de uma região. Cada região nova recomeça o limite (10) e sobe com as insígnias, a Elite dos 4 e o
- * campeão dela. Kanto, o mapa misto e o Novo Jogo+ seguem o limite geral.
- */
-export function regionLevelCap(progress: CapProgress, region: number) {
-  if ((progress.cycle ?? 0) > 0 || region === mixedRegion) return MAX_WILD_LEVEL;
-  if (region === 1) return levelCapOf(progress);
-  const defeated = progress.challenges?.defeated ?? [];
-  const base = levelCap(regionBadges(progress, region));
-  const caps = challenges.regions[region - 1]?.circuits.map((circuit) => defeated.includes(circuit.champion.slug) ? MAX_WILD_LEVEL
-    : Math.max(base, ...circuit.elite.filter((member) => defeated.includes(member.slug)).map((member) => member.level))) ?? [base];
-  return Math.min(MAX_WILD_LEVEL, Math.max(...caps));
+/** Etapas da régua única: 4 por região (ginásios 1–4, ginásios 5–8, Elite dos 4 e campeão), 36 nas 9 regiões. */
+export const rulerSteps = challenges.regions.length * 4;
+
+/** Passos de uma região: 1 com 4 insígnias, 2 com as 8, 3 com a Elite dos 4 e 4 com o campeão. */
+function regionSteps(progress: CapProgress, region: number) {
+  const stage = regionStage({ cycle: progress.cycle ?? 0, challenges: { defeated: progress.challenges?.defeated ?? [] } }, region);
+  if (stage >= 2) return stage + 1;
+  const gyms = regionBadges(progress, region);
+  return gyms >= gymLevelCaps.length ? 2 : gyms >= gymLevelCaps.length / 2 ? 1 : 0;
+}
+
+/** Onde o jogador está na régua única, de 0 a 36 (no Novo Jogo+, o fim). */
+export function rulerStepOf(progress: CapProgress) {
+  if ((progress.cycle ?? 0) > 0) return rulerSteps;
+  return Math.min(rulerSteps, challenges.regions.reduce((sum, _, index) => sum + regionSteps(progress, index + 1), 0));
+}
+
+/** Nível máximo em cada passo: de 10 a 100, com curva suave entre os pontos. */
+const capPoints = [[0, 10], [1, 20], [2, 30], [6, 55], [12, 70], [24, 85], [36, 100]] as const;
+export function rulerCap(step: number) {
+  const at = Math.min(rulerSteps, Math.max(0, step));
+  const next = capPoints.findIndex(([point]) => point >= at);
+  const [x1, y1] = capPoints[next]!;
+  if (next === 0 || x1 === at) return y1;
+  const [x0, y0] = capPoints[next - 1]!;
+  return Math.round(y0 + ((y1 - y0) * (at - x0)) / (x1 - x0));
+}
+
+/** Pokémon no mapa em cada passo: `min`–`max` soltos ao mesmo tempo (sorteado a cada mapa) e `total`; no fim, 15 soltos e 30 no total. */
+export function rulerPopulation(step: number) {
+  const at = Math.min(rulerSteps, Math.max(0, step));
+  const max = at >= rulerSteps ? 15 : 4 + Math.round((11 * at) / rulerSteps);
+  return { min: at >= rulerSteps ? 15 : max - 1, max, total: 8 + Math.round((22 * at) / rulerSteps) };
 }
 
 /**
- * Nível máximo dos selvagens: o maior que o jogador já liberou em qualquer região (cada uma recomeça em 10 e sobe com o avanço nela).
- * Enquanto não há uma régua única de progresso, o mapa único usa o melhor dos casos.
+ * Nível máximo liberado: o da régua e, nos saves de antes da régua, o piso que eles já tinham (`ruler.floor`).
+ * Vale para o treino, as balas, as batalhas, as Expedições e os selvagens.
  */
-export const wildCap = (progress: CapProgress) => Math.max(...challenges.regions.map((_, index) => regionLevelCap(progress, index + 1)));
+export function levelCapOf(progress: CapProgress) {
+  if ((progress.cycle ?? 0) > 0) return MAX_WILD_LEVEL;
+  return Math.min(MAX_WILD_LEVEL, Math.max(rulerCap(rulerStepOf(progress)), progress.ruler?.floor ?? 0));
+}
+export const wildCap = levelCapOf;
 
 /** Onde o jogador está na campanha: as insígnias liberam as evoluções; o teto de nível sobe com a Elite e os campeões. */
 export type Standing = {
   badges: number; cap: number;
+  /** passo na régua única (0–36): libera evoluções e dá peso às formas */ step: number;
   /** já pode escolher o bioma (venceu algum campeão) */ mapChoice?: boolean;
   /** espécies já capturadas: pesam menos ao sortear os moradores */ caught?: readonly number[];
+  /** regiões com todos os ginásios vencidos: liberam lendários, místicos, Ultra Beasts e paradoxos delas */ rare?: readonly number[];
 };
 export const standingOf = (progress: CapProgress & { caughtSpecies?: readonly number[] }): Standing => ({
-  badges: wildBadges(progress), cap: wildCap(progress),
+  badges: wildBadges(progress), cap: wildCap(progress), step: rulerStepOf(progress),
   mapChoice: progress.challenges ? mapChoiceRegions({ cycle: progress.cycle ?? 0, challenges: progress.challenges }).length > 0 : false,
   caught: progress.caughtSpecies ?? [],
+  rare: progress.challenges ? rareRegionsOf({ cycle: progress.cycle ?? 0, challenges: progress.challenges, badges: progress.badges }) : [],
 });
+
+/** Regiões em que todos os ginásios já foram vencidos (no Novo Jogo+, todas): as espécies raras da região passam a poder aparecer. */
+export const rareRegionsOf = (progress: CompletionProgress & { badges?: number }): number[] =>
+  challenges.regions.map((_, index) => index + 1).filter((region) => regionStage(progress, region) >= 1 ||
+    regionBadges({ badges: progress.badges ?? 0, cycle: progress.cycle, challenges: progress.challenges }, region) >= gymLevelCaps.length);
 
 /** Deixa a faixa de níveis dentro do limite liberado, com o mínimo nunca acima do máximo. */
 export function clampLevels(minLevel: number, maxLevel: number, cap: number): [number, number] {
@@ -278,17 +316,35 @@ export const canChooseMap = (standing: Standing) => standing.mapChoice === true;
 /** Todas as regiões: no mapa único nascem espécies de todas as gerações. */
 export const allRegions: readonly number[] = challenges.regions.map((_, index) => index + 1);
 
-/** Espécies que podem morar em um bioma agora (todas as gerações, sem lendários, com o estágio de evolução liberado pelas insígnias). */
-export const speciesPool = (map: WildMapId, badges: number) => eligibleSpecies(map, mixedRegion, badges, allRegions).map(({ id }) => id);
+/** Espécies que podem morar em um bioma agora (todas as gerações, com o estágio de evolução liberado pelas insígnias e as raras só das regiões com ginásios vencidos). */
+export const speciesPool = (map: WildMapId, step: number, rare: readonly number[] = []) =>
+  eligibleSpecies(map, mixedRegion, step, allRegions, rare).map(({ id }) => id);
+
+/** Paradoxos (Paldea) e Ultra Beasts (Alola): contam como raros, como os lendários e místicos (`special`). */
+const rareIds = new Set<number>([
+  ...Array.from({ length: 12 }, (_, index) => 984 + index), 1005, 1006, 1009, 1010, 1020, 1021, 1022, 1023,
+  ...Array.from({ length: 7 }, (_, index) => 793 + index), 803, 804, 805, 806,
+]);
+export const isRare = (species: WildSpecies) => species.special || rareIds.has(species.id);
+
+/** Peso de uma espécie na escolha dos moradores: as primeiras formas pesam mais, e as evoluídas ganham peso conforme as insígnias; raras quase nunca. */
+const stageWeights = [[1], [1, 0.5], [1, 0.6, 0.3], [1, 0.8, 0.6]] as const;
+/** Passos da régua em que as evoluções entram: a segunda forma no 2, a terceira no 6. */
+export const rareWeight = 0.1;
+export function residentWeight(species: WildSpecies, step: number) {
+  const weights = stageWeights[step < 2 ? 0 : step < 6 ? 1 : step < 12 ? 2 : 3];
+  const stage = stageOf(species, allRegions);
+  return (weights[Math.min(stage, weights.length - 1)] ?? 1) * (isRare(species) ? rareWeight : 1);
+}
 
 /** Quantas espécies moram em cada mapa e quanto uma espécie nova pesa a mais no sorteio dos moradores. */
 export const residentsRange = { min: 15, max: 25 } as const;
 export const newSpeciesWeight = 3;
 
 /** Sorteia os moradores de um mapa: de 15 a 25 espécies da lista, e as que o jogador ainda não capturou pesam o triplo. */
-export function rollResidents(pool: readonly number[], caught: ReadonlySet<number>, random: Random): number[] {
+export function rollResidents(pool: readonly number[], caught: ReadonlySet<number>, random: Random, weightOf: (id: number) => number = () => 1): number[] {
   const count = Math.min(pool.length, residentsRange.min + Math.floor(random() * (residentsRange.max - residentsRange.min + 1)));
-  const left = pool.map((id) => ({ id, weight: caught.has(id) ? 1 : newSpeciesWeight }));
+  const left = pool.map((id) => ({ id, weight: (caught.has(id) ? 1 : newSpeciesWeight) * weightOf(id) }));
   const chosen: number[] = [];
   while (chosen.length < count) {
     let at = random() * left.reduce((sum, entry) => sum + entry.weight, 0);
@@ -305,9 +361,9 @@ export function unlockedRegions(progress: CompletionProgress): number[] {
   return open;
 }
 
-/** 0–1 insígnias: só o primeiro estágio; 2–4: até o segundo; 5 ou mais: todos. */
-function maxStage(badges: number) {
-  return badges <= 1 ? 0 : badges <= 4 ? 1 : Infinity;
+/** Passos 0–1: só as primeiras formas; 2–5: até a segunda; a partir do 6: todas. */
+function maxStage(step: number) {
+  return step < 2 ? 0 : step < 6 ? 1 : Infinity;
 }
 
 /** Estágio de evolução = pré-evoluções que existem em regiões liberadas. */
@@ -319,15 +375,15 @@ function stageOf(species: WildSpecies, unlocked: readonly number[]) {
 }
 
 /** Todas as espécies que podem aparecer agora no mapa (qualquer tipo de mapa): regiões liberadas e estágio permitido pelas insígnias. */
-export function spawnableSpecies(badges: number, unlocked: readonly number[]) {
-  const limit = maxStage(badges);
-  return wildSpecies.filter((species) => !species.special && unlocked.includes(species.region) && stageOf(species, unlocked) <= limit);
+export function spawnableSpecies(step: number, unlocked: readonly number[], rare: readonly number[] = []) {
+  const limit = maxStage(step);
+  return wildSpecies.filter((species) => (!isRare(species) || rare.includes(species.region)) && unlocked.includes(species.region) && stageOf(species, unlocked) <= limit);
 }
 
-export function eligibleSpecies(map: WildMapId, region: number, badges: number, unlocked: readonly number[]) {
+export function eligibleSpecies(map: WildMapId, region: number, step: number, unlocked: readonly number[], rare: readonly number[] = []) {
   const types = wildMaps.find((entry) => entry.id === map)!.types as readonly string[];
-  const limit = maxStage(badges);
-  return wildSpecies.filter((species) => !species.special && (region === mixedRegion ? unlocked.includes(species.region) : species.region === region) &&
+  const limit = maxStage(step);
+  return wildSpecies.filter((species) => (!isRare(species) || rare.includes(species.region)) && (region === mixedRegion ? unlocked.includes(species.region) : species.region === region) &&
     species.types.some((type) => types.includes(type)) && stageOf(species, unlocked) <= limit);
 }
 
@@ -337,11 +393,11 @@ function pick<T>(items: readonly T[], random: Random): T {
 
 function sorteio(board: WildBoard, standing: Standing, random: Random, teamLevel?: number, horde: HordeOdds | null = null, extra: ExtraRolls = noExtraRolls): WildEncounter | null {
   const { map, region, encounters: alive } = board;
-  const { badges, cap } = standing;
+  const { step, cap } = standing;
   // Mapas antigos (sem moradores) sorteiam entre as espécies possíveis da região em que foram abertos.
   const pool = board.residents
     ? board.residents.flatMap((id) => getWildSpecies(id) ?? [])
-    : eligibleSpecies(map, region, badges, allRegions);
+    : eligibleSpecies(map, region, step, allRegions);
   if (!pool.length) return null;
 
   // Prefere uma espécie que ainda não esteja solta no mapa.
@@ -361,14 +417,14 @@ function sorteio(board: WildBoard, standing: Standing, random: Random, teamLevel
 }
 
 /** Mapas da região em que há pelo menos uma espécie possível. */
-export function availableMaps(region: number, badges: number, unlocked: readonly number[]): WildMapId[] {
-  return wildMapIds.filter((id) => eligibleSpecies(id as WildMapId, region, badges, unlocked).length > 0) as WildMapId[];
+export function availableMaps(region: number, step: number, unlocked: readonly number[]): WildMapId[] {
+  return wildMapIds.filter((id) => eligibleSpecies(id as WildMapId, region, step, unlocked).length > 0) as WildMapId[];
 }
 
 /** Procura um mapa novo conforme a configuração. Sem mapa escolhido, sorteia entre os possíveis; os Pokémon aparecem aos poucos. */
 export function searchMap(settings: WildSettings, standing: Standing, population: WildPopulation, random: Random = Math.random): WildBoard | string {
-  const { badges, cap } = standing;
-  const maps = availableMaps(mixedRegion, badges, allRegions);
+  const { step, cap } = standing;
+  const maps = availableMaps(mixedRegion, step, allRegions);
   if (!maps.length) return 'Nenhum Pokémon aparece nos mapas ainda.';
 
   let map: WildMapId;
@@ -381,10 +437,18 @@ export function searchMap(settings: WildSettings, standing: Standing, population
   }
 
   const [minLevel, maxLevel] = clampLevels(settings.minLevel, settings.maxLevel, cap);
+  return rollBoard(map, minLevel, maxLevel, settings.map, standing, population, random);
+}
+
+/** Um mapa novo do bioma `map`: sorteia os moradores e quantos podem estar soltos; os Pokémon aparecem aos poucos. */
+export function rollBoard(
+  map: WildMapId, minLevel: number, maxLevel: number, chosenMap: WildMapId | null, standing: Standing, population: WildPopulation, random: Random = Math.random,
+): WildBoard {
   return {
-    id: createUid(), region: mixedRegion, map, minLevel, maxLevel, chosenMap: settings.map,
+    id: createUid(), region: mixedRegion, map, minLevel, maxLevel, chosenMap,
     total: population.total, pending: population.total, encounters: [],
-    residents: rollResidents(speciesPool(map, badges), new Set(standing.caught), random),
+    residents: rollResidents(speciesPool(map, standing.step, standing.rare), new Set(standing.caught), random,
+      (id) => residentWeight(getWildSpecies(id)!, standing.step)),
     capacity: population.min + Math.floor(random() * (population.max - population.min + 1)),
   };
 }
