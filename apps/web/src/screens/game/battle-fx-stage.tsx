@@ -3,6 +3,7 @@ import type { ArenaId, ArenaSide } from '@pokesim-evolution/data/arenas';
 import { arenaLayout } from '@pokesim-evolution/data/arenas';
 import { ArenaSpot, BattleArena } from './battle-arena';
 import { clearStage, playAnimation, prepareCanvas, FX_W, FX_H, type FxAnimation, type FxPlayback } from '@/lib/battle-fx';
+import { hasArenaAnimation, playArenaScene } from '@/lib/arena-stage';
 import { sheetRow, sheetRowsOf, spriteFit } from '@/lib/sprite-fit';
 
 export type SpriteState = 'idle' | 'fainted' | 'hidden' | 'captured';
@@ -49,7 +50,7 @@ const hordeOffsets = [[-0.15, 0.06], [0.1, 0.085], [-0.1, -0.07], [0.13, -0.06]]
 
 export interface FxStageHandle {
   /** Toca a animação de um golpe; `attacker` é quem ataca. Resolve quando termina. */
-  play(animation: FxAnimation, attacker: 'jogador' | 'adversario', speed?: number): Promise<void>;
+  play(animation: FxAnimation, attacker: 'jogador' | 'adversario', speed?: number, move?: string): Promise<void>;
   /** Centro visível do Pokémon, em porcentagem da arena. */
   body(side: ArenaSide): { x: number; y: number } | undefined;
   stop(): void;
@@ -76,7 +77,8 @@ export const FxStage = forwardRef<FxStageHandle, {
   const shaker = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLElement>(null);
   const enemy = useRef<HTMLElement>(null);
-  const current = useRef<FxPlayback | null>(null);
+  const smooth = useRef<HTMLCanvasElement>(null);
+  const current = useRef<Pick<FxPlayback, 'done' | 'cancel'> | null>(null);
   const seed = useRef(1);
 
   useEffect(() => { if (canvas.current) prepareCanvas(canvas.current); }, []);
@@ -95,7 +97,7 @@ export const FxStage = forwardRef<FxStageHandle, {
     };
     return {
       body,
-      async play(animation, attacker, speed = 1) {
+      async play(animation, attacker, speed = 1, move) {
         if (!canvas.current || !shaker.current) return;
         current.current?.cancel();
         seed.current += 1;
@@ -103,6 +105,18 @@ export const FxStage = forwardRef<FxStageHandle, {
           const point = body(side);
           return point && { x: point.x * FX_W / 100, y: point.y * FX_H / 100 };
         };
+        const other = attacker === 'jogador' ? 'adversario' : 'jogador';
+        const from = logicalBody(attacker);
+        const to = logicalBody(other);
+        if (move && smooth.current && from && to && hasArenaAnimation(move)) {
+          const actors = { jogador: player.current, adversario: enemy.current };
+          current.current = playArenaScene(
+            { canvas: smooth.current, scene: shaker.current, attacker: actors[attacker], target: actors[other] },
+            move, from, to, speed,
+          );
+          await current.current.done;
+          return;
+        }
         const playback = playAnimation(
           { canvas: canvas.current, scene: shaker.current, actors: { jogador: player.current, adversario: enemy.current } },
           animation, attacker, seed.current * 7919, speed, { jogador: logicalBody('jogador'), adversario: logicalBody('adversario') },
@@ -139,6 +153,7 @@ export const FxStage = forwardRef<FxStageHandle, {
           );
         })}
         <canvas className="battle-fx-canvas" ref={canvas} />
+        <canvas className="battle-fx-canvas battle-fx-smooth" ref={smooth} />
       </div>
       {overlay}
     </BattleArena>

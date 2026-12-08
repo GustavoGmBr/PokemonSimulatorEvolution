@@ -1,6 +1,6 @@
 {
   "name": "@pokesim-evolution/web",
-  "version": "1.15.4",
+  "version": "1.16.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
     "@fontsource-variable/manrope": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",
     "@pokesim-evolution/data": "^0.1.0",
+    "@pokesim-evolution/engine": "^0.1.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

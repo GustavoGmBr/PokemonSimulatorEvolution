@@ -1,3 +1,7 @@
+## Pokémon Simulator Evolution 1.16.0
+
+- **Animações novas para os golpes:** os 781 golpes das batalhas ganharam animação própria, com o desenho e as cores de cada tipo. Golpes de corpo a corpo avançam até o alvo, e golpes de área e de clima ocupam o campo.
+
 ## Pokémon Simulator Evolution 1.15.4
 
 - **Pokémon com tamanhos proporcionais:** Joltik e Dreepy aparecem pequenos, enquanto Onix, Steelix e Wailord ocupam mais espaço nas batalhas, na exploração e nas fichas. A escala considera a altura da espécie e a parte visível do sprite.

@@ -273,7 +273,7 @@ function BattleSession({ encounter, opponent, game, scene, onFinish }: ({
         }
         case 'move': {
           const type = (palettes[ev.type as FxType] ? ev.type : 'normal') as FxType;
-          await stage.current?.play(pickAnimation({ slug: ev.move, type, category: ev.category }), ev.side === 'player' ? 'jogador' : 'adversario', speed.current);
+          await stage.current?.play(pickAnimation({ slug: ev.move, type, category: ev.category }), ev.side === 'player' ? 'jogador' : 'adversario', speed.current, ev.move);
           await wait(120);
           break;
         }

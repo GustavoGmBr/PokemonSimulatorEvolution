@@ -107,3 +107,4 @@
 .battle-horde-sprite[data-state="idle"]:hover { filter: brightness(1.25); }
 .battle-horde-sprite:focus-visible { outline: .4cqw solid #facc15; outline-offset: .2cqw; border-radius: 1cqw; }
 .battle-horde-sprite:not([data-state="idle"]) { pointer-events: none; }
+.battle-fx-smooth { image-rendering: auto; pointer-events: none; }
